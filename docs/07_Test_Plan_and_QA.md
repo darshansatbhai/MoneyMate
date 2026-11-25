@@ -18,4 +18,4 @@ Given the conversational nature of Money Mate, testing primarily focuses on NLP 
 - Feedback on the bot's tone, accuracy, and response times will be collected.
 
 ## 5. Performance and Load Testing
-- Simulate 1,000 concurrent webhook requests using Apache JMeter to ensure the Node.js server and database connection pool can handle traffic spikes without crashing.
+- Simulate 1,000 concurrent webhook requests using Apache JMeter to ensure the FastAPI server and database connection pool can handle traffic spikes without crashing.

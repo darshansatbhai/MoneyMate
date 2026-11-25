@@ -1,47 +1,119 @@
-# <img src="logo.png" width="48" align="center" alt="Money Mate Logo"> Money Mate 💸
-An AI-powered Telegram bot landing page that enables lightning-fast expense tracking and ledger management directly from your chat.
+# MoneyMate 💸
 
-## Overview
-Money Mate revolutionizes personal finance tracking by eliminating the need for complex apps. Built entirely on Telegram, it acts as your personal AI accountant. Simply chat naturally—send text or voice notes—and Money Mate will parse the intent, categorize the transaction, and manage your ledgers in real-time.
+An AI-powered Telegram bot that tracks expenses just by chatting — plus a secure web dashboard that shows the user's ledger, charts and Udhaar (lending) balances.
 
-This repository contains the sleek, highly interactive, and responsive frontend landing page for the Money Mate platform, featuring Apple-style Bento Grids, hyper-realistic iPhone mockups, and scroll-triggered animations with haptic feedback.
-
-## Features ✨
-- **Hyper-Realistic iPhone Mockup:** Fully interactive hardware buttons (Power, Volume HUD, Silent Switch dropdown) built purely with CSS and JS.
-- **Scroll-triggered Haptic Feedback:** Uses the Web Vibration API (after the first user interaction, as browsers require) on supported devices.
-- **Interactive Parsing Demo:** Type an expense in Hindi, Hinglish or English and watch an in-browser preview parse the intent, amount (₹, commas, `k`/`lakh`), category and people. Press Enter, `/` to focus, or tap an example chip.
-- **How it works + QR code:** 3-step onboarding and a scannable QR for desktop visitors.
-- **Mobile-first navigation:** Accessible hamburger menu on every page.
-- **SEO ready:** Unique meta per page, absolute Open Graph images, JSON-LD (SoftwareApplication + FAQPage), `sitemap.xml`, `robots.txt`.
-- **Accessible:** Skip link, keyboard focus styles, ARIA labels, `prefers-reduced-motion` support.
-- **Zero Dependencies:** Built with pure HTML, CSS, and Vanilla JavaScript.
-
-## Project Structure
-- `index.html` - The main interactive landing page.
-- `Documentation.html` - Guides on how to use the Telegram bot.
-- `FAQ.html` - Frequently Asked Questions (accordion).
-- `Privacy.html` - Privacy Policy.
-- `Terms.html` - Terms of Service.
-- `styles.css` - Shared design tokens, nav, footer and layout used by every page.
-- `main.js` - Shared scripts: mobile menu, Telegram links, toasts.
-- `logo.png` (original, 1024px) · `logo-512.png` (social previews) · `logo-128.png` (favicon/UI).
-- `qr-telegram.svg` - QR code for `https://t.me/HeyMoneyMate_bot`.
-- `vercel.json` - Clean URLs, caching and security headers.
-
-## Deployment 🚀
-This project is deployment-ready for platforms like Vercel, Netlify, or GitHub Pages. The main entry point is configured as `index.html`.
-
-1. Clone the repository
-2. Drag and drop the folder into your Vercel Dashboard, or use Vercel CLI:
-   ```bash
-   npm i -g vercel
-   vercel
-   ```
-
-## SEO & Meta 
-The site includes pre-configured Open Graph tags, descriptions, and theme colors optimized for sharing across social platforms (like WhatsApp, Twitter, and Telegram).
-
-> **Custom domain?** All absolute URLs use `https://moneymate-website.vercel.app`. If you move to a custom domain, search-and-replace it across the HTML files, `robots.txt` and `sitemap.xml`.
+**College project** · B.Tech 3rd Year · Submission: 21 December
 
 ---
-*Money Mate - Log expenses just by chatting.*
+
+## What it does
+
+- **Chat-based entry** — send a message like `kal uber 300` or `Rahul ko 500 diye dinner ke liye` to the Telegram bot.
+- **AI parsing** — Gemini 2.5 Flash turns free-form Hindi / Hinglish / English into structured transactions (intent, amount, category, person, note).
+- **Multiple entries in one message** — `1st ko 100 ka petrol, 2nd ko 200 ki coffee` is split into two transactions.
+- **Udhaar tracking** — `lent`, `borrowed`, `settle_paid`, `settle_received` with a per-person balance.
+- **Private dashboard** — every user gets a random `dashboard_token`; the bot shares `https://<domain>/d/<token>`. No signup, no password, no public listing.
+- **Reports** — income vs expense summary, category charts, transaction history and a PDF statement export.
+
+## Architecture at a glance
+
+```
+Telegram App ──► FastAPI webhook (Python) ──► Gemini 2.5 Flash (parse)
+                        │
+                        ▼
+                  Supabase PostgreSQL
+                        │
+  Browser ──► Next.js dashboard (/d/<token>) ──► /api/d/<token> (server, service key)
+```
+
+Secrets stay on the server. The browser never receives the Supabase service key; the dashboard reads data through a Next.js route handler.
+
+## Folder structure
+
+```
+MoneyMate-Website/
+├── bot/                        Python backend
+│   ├── bot.py                  Bot entry point + command handlers
+│   ├── parser.py               AI transaction parser (Gemini)
+│   ├── db.py                   Supabase queries
+│   ├── webhook.py              FastAPI webhook + /health
+│   ├── scripts/                Manual DB helpers (schema check, dummy data, token lookup)
+│   ├── tests/                  Parser tests
+│   ├── requirements.txt
+│   ├── Procfile                Render / Railway process definition
+│   └── .env.example            Environment template (copy to .env)
+│
+├── dashboard/                  Next.js 16 app (landing site + dashboard)
+│   ├── src/app/                Routes: `/` (landing), `/d/[token]`, `/api/d/[token]`
+│   ├── src/components/         Dashboard UI (charts, tables, PDF export)
+│   ├── src/lib/                Server-side Supabase client
+│   ├── public/                 Static landing site, pages and assets
+│   ├── next.config.ts          Rewrite `/` → `/landing.html`
+│   ├── vercel.json             Security headers + caching
+│   └── README.md
+│
+├── docs/                       College documentation (PRD, SRS, architecture, test plan…)
+├── _unused/                    Nothing here is used by the app — safe to delete (see its README)
+└── README.md
+```
+
+## Tech stack
+
+| Layer | Technology |
+| --- | --- |
+| Bot backend | Python 3.12, FastAPI, python-telegram-bot 21, Uvicorn |
+| AI parsing | Google Gemini 2.5 Flash (`google-genai`), Pydantic schema |
+| Database | Supabase (PostgreSQL) |
+| Web app | Next.js 16 (App Router), React 19, TypeScript, Tailwind CSS 4 |
+| Charts / PDF | Recharts, Lucide icons, jsPDF + jspdf-autotable |
+| Hosting | Vercel (dashboard), Render / Railway (bot) |
+
+## Local setup
+
+### 1. Bot backend
+
+```bash
+cd bot
+python -m venv .venv
+source .venv/Scripts/activate     # Windows: .venv\Scripts\activate
+pip install -r requirements.txt
+cp .env.example .env              # then fill in real values
+uvicorn webhook:app --reload --port 8000
+```
+
+For local polling without a public webhook, run `python bot.py`.
+
+### 2. Dashboard
+
+```bash
+cd dashboard
+npm install
+npm run dev
+```
+
+Open <http://localhost:3000>. `/` serves the landing page, and `/d/<token>` opens a dashboard when the token exists in the `users` table.
+
+## Environment variables
+
+Documented in `bot/.env.example`. Real values are never committed.
+
+| Variable | Used by | Purpose |
+| --- | --- | --- |
+| `TELEGRAM_BOT_TOKEN` | bot | Bot authentication |
+| `GEMINI_API_KEY` | bot | AI transaction parsing |
+| `SUPABASE_URL` | bot, dashboard | Supabase project URL |
+| `SUPABASE_SERVICE_KEY` | bot, dashboard | Server-side DB access (never expose) |
+| `DASHBOARD_BASE_URL` | bot | Base URL used to build `/d/<token>` links |
+
+## Deployment
+
+- **Dashboard (Vercel):** set the project **Root Directory** to `dashboard`, then add `SUPABASE_URL` and `SUPABASE_SERVICE_KEY` as environment variables.
+- **Bot (Render / Railway):** deploy the `bot/` folder using its `Procfile`, set the same variables plus `TELEGRAM_BOT_TOKEN`, `GEMINI_API_KEY` and `DASHBOARD_BASE_URL`, then point the Telegram webhook at `https://<service>/telegram`.
+
+## Documentation
+
+Project documents live in [`docs/`](docs/): PRD, SRS, system architecture, use cases, database schema, API/integrations, test plan and project report.
+
+---
+
+*MoneyMate — Log expenses just by chatting.*

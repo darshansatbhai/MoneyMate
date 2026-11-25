@@ -3,7 +3,7 @@
 ## 1. High-Level Architecture Diagram
 The architecture is divided into three core tiers:
 1. **Client Tier:** Telegram App (iOS, Android, Desktop) & Web Browser (Landing Page).
-2. **Logic Tier:** Node.js Webhook Server & AI Parser (LLM).
+2. **Logic Tier:** Python (FastAPI) Webhook Server & AI Parser (LLM).
 3. **Data Tier:** PostgreSQL Database & Cloud Storage.
 
 ## 2. Components
@@ -13,7 +13,10 @@ The architecture is divided into three core tiers:
 - Focuses on SEO, fast load times, and explaining product features through interactive DOM simulations.
 
 ### 2.2 Telegram Bot Webhook
-- A Node.js (Express or serverless function) endpoint that receives POST requests from the Telegram API.
+- A Python 3.11 service built with **FastAPI** (`bot/webhook.py`, served by `uvicorn`) whose `POST /telegram` route receives updates from the Telegram API.
+- Runs python-telegram-bot v21.4 in webhook mode; every request must carry the `X-Telegram-Bot-Api-Secret-Token` header, so forged calls are rejected with `403`.
+- Exposes a `GET /health` route for the host's uptime checks.
+- Deployed as an always-on process (`bot/Procfile` -> `uvicorn webhook:app`), so it runs 24/7 without a laptop.
 - Handles user authentication (via Telegram ID).
 - Routes messages (Text/Voice) to the AI Parser.
 

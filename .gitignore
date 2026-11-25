@@ -1,3 +1,34 @@
-.vercel
-bot/.env
+# Dependencies
+node_modules/
+dashboard/node_modules/
+
+# Build output
+dashboard/.next/
+dashboard/out/
+dashboard/build/
+*.tsbuildinfo
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+
+# Environment & secrets (never commit real keys)
 .env
+.env.*
+!.env.example
+!*.env.example
+
+# Deployment / editor tooling
+.vercel/
+.freebuff/
+.idea/
+.vscode/
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Local cleanup folder: files kept only so they can be deleted. Not part of the project.
+_unused/

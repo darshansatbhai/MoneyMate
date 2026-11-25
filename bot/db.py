@@ -28,7 +28,14 @@ def upsert_user(telegram_id: int, name: str) -> dict:
         # Check if user exists
         result = supabase.table("users").select("*").eq("telegram_id", telegram_id).execute()
         if result.data:
-            return result.data[0]
+            user = result.data[0]
+            if not user.get("dashboard_token"):
+                # Generate missing token for existing user
+                token = str(uuid.uuid4())
+                res = supabase.table("users").update({"dashboard_token": token}).eq("id", user["id"]).execute()
+                if res.data:
+                    return res.data[0]
+            return user
         
         # If not, insert new user
         new_user = {
@@ -48,14 +55,22 @@ def save_transaction(user_id: str, tx_data: dict) -> dict:
     if not supabase:
         return None
     try:
+        note = tx_data.get("note", "")
+        person = tx_data.get("person", "")
+        desc = f"[{person}] {note}".strip() if person else note
+        
         new_tx = {
             "user_id": user_id,
             "amount": float(tx_data.get("amount", 0.0)),
-            "currency": tx_data.get("currency", "INR"),
-            "category": tx_data.get("category", "General"),
+            "currency": "INR",
+            "category": tx_data.get("category", "Other"),
             "transaction_type": tx_data.get("transaction_type", "expense"),
-            "description": tx_data.get("description", "")
+            "description": desc
         }
+        
+        if tx_data.get("date"):
+            new_tx["created_at"] = tx_data["date"]
+            
         res = supabase.table("transactions").insert(new_tx).execute()
         if res.data:
             return res.data[0]
