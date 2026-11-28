@@ -1,11 +1,24 @@
 "use client"
+
+/*
+ * Dashboard ka poora UI yahin hai (client component).
+ *
+ * Server component (app/d/[token]/page.tsx) sirf token verify karke naam
+ * bhejta hai. Data yahan se /api/d/<token> pe fetch hota hai - browser me
+ * Supabase key kabhi nahi jaati.
+ *
+ * File ka order: data laao -> totals nikalo -> filter/sort -> PDF export -> JSX.
+ */
 import { useEffect, useState } from 'react'
 import { PieChart, Pie, Cell, ResponsiveContainer, Tooltip, RadialBarChart, RadialBar, Legend } from 'recharts'
 import { ArrowDownLeft, ArrowUpRight, Wallet, Download, Search, Filter } from 'lucide-react'
+import { downloadStatementPdf } from '@/lib/statementPdf'
 
+// Chart ke rang - categories 7 se zyada hui to rang repeat ho jaate hain (kaam chal jata hai)
 const COLORS = ['#4F46E5', '#10B981', '#F59E0B', '#EF4444', '#8B5CF6', '#EC4899', '#14B8A6']
 
 export default function DashboardClient({ token, userName }: { token: string, userName: string }) {
+  // ---------- state: list, filters aur dropdowns ----------
   const [txs, setTxs] = useState<any[]>([])
   const [loading, setLoading] = useState(true)
   const [searchQuery, setSearchQuery] = useState('')
@@ -16,7 +29,7 @@ export default function DashboardClient({ token, userName }: { token: string, us
   const [isDropdownOpen, setIsDropdownOpen] = useState(false)
   const [isSortDropdownOpen, setIsSortDropdownOpen] = useState(false)
 
-  // Fetched from our own server route so no Supabase key is exposed to the browser.
+  // Data apne hi server route se aata hai, isliye browser me koi Supabase key nahi jaati.
   const fetchTxs = async () => {
     const res = await fetch(`/api/d/${encodeURIComponent(token)}`, { cache: 'no-store' })
     if (res.ok) {
@@ -26,6 +39,7 @@ export default function DashboardClient({ token, userName }: { token: string, us
     setLoading(false)
   }
 
+  // Har 10 second me refresh, taaki bot se naya entry aaye to dashboard apne aap update ho
   useEffect(() => {
     fetchTxs()
     const interval = setInterval(fetchTxs, 10000)
@@ -34,12 +48,13 @@ export default function DashboardClient({ token, userName }: { token: string, us
 
   if (loading) return <div className="flex h-screen items-center justify-center">Loading your dashboard...</div>
 
+  // ---------- totals + category/udhaar ka hisaab ----------
   let totalIncome = 0
   let totalExpense = 0
   const categories: Record<string, number> = {}
   const balances: Record<string, number> = {}
 
-  // Parse mapped fields
+  // DB me person "[Rahul] movie" format me description ke andar hai, usko alag karte hain
   const parsedTxs = txs.map(tx => {
     let person = ''
     let note = tx.description || ''
@@ -67,12 +82,14 @@ export default function DashboardClient({ token, userName }: { token: string, us
     }
   })
 
+  // Recharts ko [{name, value, fill}] chahiye, isliye object ko array me badalte hain
   const pieData = Object.entries(categories).map(([name, value], i) => ({ 
     name, 
     value, 
     fill: COLORS[i % COLORS.length] 
   }))
 
+  // Search, type filter aur date range - teeno ek saath lagte hain
   const filteredTxs = parsedTxs.filter(tx => {
     // Search match
     const q = searchQuery.toLowerCase()
@@ -106,6 +123,7 @@ export default function DashboardClient({ token, userName }: { token: string, us
     return matchesSearch && matchesFilter && matchesDate
   })
 
+  // Copy pe sort karte hain kyunki state array ko mutate karna bug deta hai
   const sortedTxs = [...filteredTxs].sort((a, b) => {
     if (sortType === 'date_desc') return new Date(b.created_at).getTime() - new Date(a.created_at).getTime()
     if (sortType === 'date_asc') return new Date(a.created_at).getTime() - new Date(b.created_at).getTime()
@@ -114,188 +132,15 @@ export default function DashboardClient({ token, userName }: { token: string, us
     return 0
   })
 
-  const exportStatement = async () => {
-    let logoData: string | null = null;
-    try {
-      const res = await fetch('/assets/img/logo-128.png');
-      const blob = await res.blob();
-      logoData = await new Promise((resolve) => {
-        const reader = new FileReader();
-        reader.onloadend = () => resolve(reader.result as string);
-        reader.readAsDataURL(blob);
-      });
-    } catch(e) {}
-
-    import('jspdf').then(jsPDF => {
-      import('jspdf-autotable').then(autoTable => {
-        const doc = new jsPDF.default();
-        
-        // Setup colors to match dashboard theme
-        const primaryColor = [31, 28, 24] as [number, number, number]; // #1F1C18 (Dark text)
-        const accentColor = [42, 171, 238] as [number, number, number]; // #2AABEE (Cyan)
-        const lightBeige = [243, 241, 237] as [number, number, number]; // #F3F1ED
-        const textGray = [126, 120, 112] as [number, number, number]; // #7E7870
-        
-        // --- Header Section ---
-        // Top banner (Beige background)
-        doc.setFillColor(...lightBeige);
-        doc.rect(0, 0, 210, 30, 'F');
-        
-        if (logoData) {
-          doc.addImage(logoData, 'PNG', 14, 8, 14, 14);
-        }
-        
-        // "Money Mate" logo text
-        doc.setTextColor(...primaryColor);
-        doc.setFontSize(24);
-        doc.setFont('times', 'bold');
-        doc.text('Money', logoData ? 32 : 14, 18);
-        
-        const moneyWidth = doc.getTextWidth('Money ');
-        doc.setTextColor(...accentColor);
-        doc.setFont('times', 'italic');
-        doc.text('Mate', (logoData ? 32 : 14) + moneyWidth, 18);
-        
-        doc.setTextColor(...textGray);
-        doc.setFontSize(9);
-        doc.setFont('helvetica', 'normal');
-        doc.text('Dashboard Statement', 196, 18, { align: 'right' });
-        
-        // Title
-        doc.setTextColor(...primaryColor);
-        doc.setFontSize(16);
-        doc.setFont('helvetica', 'bold');
-        doc.text('STATEMENT OF ACCOUNT', 14, 45);
-        
-        // User Info Box
-        doc.setFillColor(255, 255, 255);
-        doc.setDrawColor(...lightBeige);
-        doc.roundedRect(14, 50, 90, 35, 3, 3, 'FD');
-        
-        doc.setFontSize(9);
-        doc.setTextColor(...textGray);
-        doc.text('ACCOUNT HOLDER', 18, 58);
-        doc.setTextColor(...primaryColor);
-        doc.setFont('helvetica', 'bold');
-        doc.setFontSize(12);
-        doc.text(userName.toUpperCase(), 18, 64);
-        
-        doc.setFontSize(9);
-        doc.setFont('helvetica', 'normal');
-        doc.setTextColor(...textGray);
-        doc.text('Statement Date:', 18, 72);
-        doc.text('Period Covered:', 18, 78);
-        
-        doc.setTextColor(...primaryColor);
-        doc.text(new Date().toLocaleDateString('en-IN'), 45, 72);
-        doc.text('All Time', 45, 78);
-        
-        // Summary Box (Dark card theme)
-        doc.setFillColor(...primaryColor);
-        doc.roundedRect(110, 50, 86, 35, 3, 3, 'F');
-        
-        doc.setTextColor(255, 255, 255);
-        doc.setFont('helvetica', 'bold');
-        doc.text('NET BALANCE', 114, 58);
-        
-        doc.setFontSize(14);
-        doc.text(`Rs. ${(totalIncome - totalExpense).toFixed(2)}`, 114, 66);
-        
-        doc.setFontSize(9);
-        doc.setFont('helvetica', 'normal');
-        doc.text('Total Credits:', 114, 78);
-        doc.setTextColor(16, 185, 129); // Green
-        doc.text(`+Rs. ${totalIncome.toFixed(2)}`, 140, 78);
-        
-        doc.setTextColor(255, 255, 255);
-        doc.text('Total Debits:', 114, 83);
-        doc.setTextColor(239, 68, 68); // Red
-        doc.text(`-Rs. ${totalExpense.toFixed(2)}`, 140, 83);
-        
-        // --- Transactions Table ---
-        const tableColumn = ['Date', 'Description', 'Credit (Rs.)', 'Debit (Rs.)', 'Balance (Rs.)'];
-        
-        // Sort from oldest to newest for running balance
-        const sortedTxs = [...parsedTxs].reverse();
-        let runningBalance = 0;
-        const tableRows = sortedTxs.map(tx => {
-            const isCredit = ['income', 'borrowed', 'settle_received'].includes(tx.type);
-            const amt = Number(tx.amount);
-            if (isCredit) {
-                runningBalance += amt;
-            } else {
-                runningBalance -= amt;
-            }
-            
-            let desc = `${tx.type.charAt(0).toUpperCase() + tx.type.slice(1)} - ${tx.category}`;
-            if (tx.person || tx.note) {
-                desc += `\n${tx.person ? '['+tx.person+'] ' : ''}${tx.note}`;
-            }
-            
-            return [
-                new Date(tx.created_at).toLocaleDateString('en-IN'),
-                desc,
-                isCredit ? amt.toFixed(2) : '-',
-                !isCredit ? amt.toFixed(2) : '-',
-                runningBalance.toFixed(2)
-            ];
-        });
-
-        // Add End of Transactions row
-        tableRows.push(['', '--- End of Statement ---', '', '', '']);
-
-        autoTable.default(doc, {
-          head: [tableColumn],
-          body: tableRows,
-          startY: 90,
-          theme: 'grid', // Cleaner borders
-          styles: { fontSize: 9, cellPadding: 4, font: 'helvetica' },
-          headStyles: { 
-            fillColor: lightBeige,
-            textColor: primaryColor,
-            lineColor: [230, 230, 230],
-            lineWidth: 0.1,
-            fontStyle: 'bold',
-          },
-          alternateRowStyles: {
-            fillColor: [252, 251, 250]
-          },
-          columnStyles: {
-            2: { halign: 'right', textColor: [16, 185, 129] }, // Credit
-            3: { halign: 'right', textColor: [239, 68, 68] }, // Debit
-            4: { halign: 'right', fontStyle: 'bold' }  // Balance
-          },
-          didParseCell: function (data: any) {
-             if (data.row.index === tableRows.length - 1) {
-                 data.cell.styles.halign = 'center';
-                 data.cell.styles.fontStyle = 'italic';
-                 data.cell.styles.textColor = [150, 150, 150];
-             }
-             if (data.section === 'body' && data.row.index !== tableRows.length - 1) {
-                 if (data.column.index === 2 && data.cell.raw === '-') data.cell.styles.textColor = [200, 200, 200];
-                 if (data.column.index === 3 && data.cell.raw === '-') data.cell.styles.textColor = [200, 200, 200];
-             }
-          },
-          didDrawPage: function (data: any) {
-            // Footer matching website
-            const pageCount = (doc as any).internal.getNumberOfPages();
-            
-            doc.setFillColor(...lightBeige); 
-            doc.rect(0, 280, 210, 17, 'F');
-            doc.setTextColor(...textGray);
-            doc.setFontSize(9);
-            doc.setFont('helvetica', 'normal');
-            
-            doc.text('© 2026 Money Mate. All rights reserved. Made with heart for Telegram.', 14, 289);
-            doc.text(`Page ${data.pageNumber} of ${pageCount}`, 196, 289, { align: 'right' });
-          }
-        });
-        
-        doc.save(`MoneyMate_Statement_${userName.replace(/\s+/g, '_')}.pdf`);
-      })
+  // PDF ka poora kaam lib/statementPdf.ts me hai - yahan sirf call karte hain
+  const handleDownload = () =>
+    downloadStatementPdf({
+      userName,
+      rows: parsedTxs,
+      totals: { income: totalIncome, expense: totalExpense },
     })
-  }
 
+  // ---------- UI: header, summary cards, charts, transactions table ----------
   return (
     <div className="min-h-screen bg-[#F3F1ED] text-[#1F1C18] p-4 md:p-8 font-sans">
       <div className="max-w-5xl mx-auto space-y-8">
@@ -317,7 +162,7 @@ export default function DashboardClient({ token, userName }: { token: string, us
               <p className="text-[#7E7870] mt-0.5 sm:mt-1 font-medium text-[10px] sm:text-sm truncate max-w-[120px] sm:max-w-[200px]">Dashboard for {userName}</p>
             </div>
           </div>
-          <button onClick={exportStatement} className="flex shrink-0 items-center justify-center gap-2 px-3 py-2 sm:px-5 sm:py-2.5 bg-[#2AABEE] text-white rounded-lg sm:rounded-xl text-xs sm:text-sm font-semibold hover:bg-[#1D8FCB] transition-colors shadow-md shadow-blue-500/20">
+          <button onClick={handleDownload} className="flex shrink-0 items-center justify-center gap-2 px-3 py-2 sm:px-5 sm:py-2.5 bg-[#2AABEE] text-white rounded-lg sm:rounded-xl text-xs sm:text-sm font-semibold hover:bg-[#1D8FCB] transition-colors shadow-md shadow-blue-500/20">
             <Download size={14} className="sm:w-4 sm:h-4" />
             <span className="hidden sm:inline">Download PDF</span>
             <span className="sm:hidden">PDF</span>
