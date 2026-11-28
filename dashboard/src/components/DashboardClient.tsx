@@ -17,7 +17,23 @@ import { downloadStatementPdf } from '@/lib/statementPdf'
 // Chart ke rang - categories 7 se zyada hui to rang repeat ho jaate hain (kaam chal jata hai)
 const COLORS = ['#4F46E5', '#10B981', '#F59E0B', '#EF4444', '#8B5CF6', '#EC4899', '#14B8A6']
 
-export default function DashboardClient({ token, userName }: { token: string, userName: string }) {
+// Demo mode ka sample data (remote se) - DB ke bina dashboard dikhane ke liye
+const DEMO_TXS = [
+  { id: "1", amount: 45000, category: "Salary", transaction_type: "income", description: "Monthly Salary Credited", created_at: new Date(Date.now() - 86400000 * 1).toISOString() },
+  { id: "2", amount: 850, category: "Food", transaction_type: "expense", description: "Dinner with Friends at Cafe", created_at: new Date(Date.now() - 86400000 * 1).toISOString() },
+  { id: "3", amount: 350, category: "Travel", transaction_type: "expense", description: "Uber cab to office", created_at: new Date(Date.now() - 86400000 * 2).toISOString() },
+  { id: "4", amount: 1200, category: "Bills", transaction_type: "expense", description: "Electricity Bill payment", created_at: new Date(Date.now() - 86400000 * 3).toISOString() },
+  { id: "5", amount: 2400, category: "Shopping", transaction_type: "expense", description: "Pantaloons clothes shopping", created_at: new Date(Date.now() - 86400000 * 4).toISOString() },
+  { id: "6", amount: 1500, category: "Health", transaction_type: "expense", description: "Gym membership & supplements", created_at: new Date(Date.now() - 86400000 * 5).toISOString() },
+  { id: "7", amount: 600, category: "Entertainment", transaction_type: "expense", description: "Movie tickets & popcorn", created_at: new Date(Date.now() - 86400000 * 6).toISOString() },
+  { id: "8", amount: 1000, category: "Other", transaction_type: "lent", description: "[Rahul] Movie & Dinner split", created_at: new Date(Date.now() - 86400000 * 7).toISOString() },
+  { id: "9", amount: 800, category: "Other", transaction_type: "settle_received", description: "[Rahul] Rahul paid back for dinner", created_at: new Date(Date.now() - 86400000 * 8).toISOString() },
+  { id: "10", amount: 200, category: "Travel", transaction_type: "borrowed", description: "[Sneha] Cab fare borrowed", created_at: new Date(Date.now() - 86400000 * 9).toISOString() },
+  { id: "11", amount: 120, category: "Food", transaction_type: "expense", description: "Chai & Samosa snacks", created_at: new Date(Date.now() - 86400000 * 10).toISOString() },
+  { id: "12", amount: 3000, category: "Freelance", transaction_type: "income", description: "UI Design gig payment", created_at: new Date(Date.now() - 86400000 * 11).toISOString() }
+];
+
+export default function DashboardClient({ token, userName, isDemo }: { token: string, userName: string, isDemo?: boolean }) {
   // ---------- state: list, filters aur dropdowns ----------
   const [txs, setTxs] = useState<any[]>([])
   const [loading, setLoading] = useState(true)
@@ -31,6 +47,13 @@ export default function DashboardClient({ token, userName }: { token: string, us
 
   // Data apne hi server route se aata hai, isliye browser me koi Supabase key nahi jaati.
   const fetchTxs = async () => {
+    // Demo mode: DB ke bina sample data (live demo link share karne ke liye).
+    if (isDemo || token === 'demo') {
+      setTxs(DEMO_TXS)
+      setLoading(false)
+      return
+    }
+
     const res = await fetch(`/api/d/${encodeURIComponent(token)}`, { cache: 'no-store' })
     if (res.ok) {
       const payload = await res.json()
@@ -42,9 +65,11 @@ export default function DashboardClient({ token, userName }: { token: string, us
   // Har 10 second me refresh, taaki bot se naya entry aaye to dashboard apne aap update ho
   useEffect(() => {
     fetchTxs()
+    if (isDemo || token === 'demo') return
+
     const interval = setInterval(fetchTxs, 10000)
     return () => clearInterval(interval)
-  }, [token])
+  }, [token, isDemo])
 
   if (loading) return <div className="flex h-screen items-center justify-center">Loading your dashboard...</div>
 
@@ -172,16 +197,16 @@ export default function DashboardClient({ token, userName }: { token: string, us
         <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
           <div className="p-6 border border-[#E5E2DC] rounded-[24px] bg-white shadow-[0_4px_20px_-4px_rgba(0,0,0,0.05)] hover:shadow-[0_8px_30px_-4px_rgba(0,0,0,0.08)] transition-shadow">
             <div className="text-sm font-semibold text-[#7E7870] mb-2 uppercase tracking-wider flex items-center gap-2"><ArrowDownLeft size={16} className="text-emerald-500"/> Total Income</div>
-            <div className="text-3xl font-bold text-[#1F1C18]">₹{totalIncome.toFixed(2)}</div>
+            <div className="text-3xl font-bold text-[#1F1C18]">â‚¹{totalIncome.toFixed(2)}</div>
           </div>
           <div className="p-6 border border-[#E5E2DC] rounded-[24px] bg-white shadow-[0_4px_20px_-4px_rgba(0,0,0,0.05)] hover:shadow-[0_8px_30px_-4px_rgba(0,0,0,0.08)] transition-shadow">
             <div className="text-sm font-semibold text-[#7E7870] mb-2 uppercase tracking-wider flex items-center gap-2"><ArrowUpRight size={16} className="text-rose-500"/> Total Spent</div>
-            <div className="text-3xl font-bold text-rose-600">₹{totalExpense.toFixed(2)}</div>
+            <div className="text-3xl font-bold text-rose-600">â‚¹{totalExpense.toFixed(2)}</div>
           </div>
           <div className="p-6 rounded-[24px] bg-[#1F1C18] text-white shadow-[0_8px_30px_-4px_rgba(0,0,0,0.15)] hover:shadow-[0_12px_40px_-4px_rgba(0,0,0,0.2)] transition-shadow relative overflow-hidden">
             <div className="absolute top-0 right-0 w-32 h-32 bg-white opacity-5 rounded-full blur-2xl -mr-10 -mt-10 pointer-events-none"></div>
             <div className="text-sm font-semibold text-gray-400 mb-2 uppercase tracking-wider flex items-center gap-2 relative z-10"><Wallet size={16}/> Net Balance</div>
-            <div className="text-3xl font-bold text-white relative z-10">₹{(totalIncome - totalExpense).toFixed(2)}</div>
+            <div className="text-3xl font-bold text-white relative z-10">â‚¹{(totalIncome - totalExpense).toFixed(2)}</div>
           </div>
         </div>
 
@@ -210,7 +235,7 @@ export default function DashboardClient({ token, userName }: { token: string, us
                     onClick={(data: any) => setSearchQuery(data.name)}
                     style={{ cursor: 'pointer' }}
                   />
-                  <Tooltip formatter={(value: any) => `₹${Number(value).toFixed(2)}`} cursor={{ fill: 'transparent' }} />
+                  <Tooltip formatter={(value: any) => `â‚¹${Number(value).toFixed(2)}`} cursor={{ fill: 'transparent' }} />
                   <Legend 
                     iconSize={12} 
                     layout="vertical" 
@@ -235,7 +260,7 @@ export default function DashboardClient({ token, userName }: { token: string, us
                   <div key={person} className="flex justify-between items-center p-3 bg-[#F3F1ED] rounded-xl">
                     <span className="font-semibold capitalize text-[#1F1C18]">{person}</span>
                     <span className={`font-bold ${isPositive ? 'text-emerald-600' : 'text-rose-600'}`}>
-                      {isPositive ? `Owes you ₹${bal.toFixed(2)}` : `You owe ₹${Math.abs(bal).toFixed(2)}`}
+                      {isPositive ? `Owes you â‚¹${bal.toFixed(2)}` : `You owe â‚¹${Math.abs(bal).toFixed(2)}`}
                     </span>
                   </div>
                 )
@@ -357,11 +382,11 @@ export default function DashboardClient({ token, userName }: { token: string, us
             {sortedTxs.map(tx => (
               <div key={tx.id} className="p-4 sm:px-6 flex items-center justify-between hover:bg-[#F3F1ED]/50 transition-colors">
                 <div>
-                  <div className="font-semibold text-[#1F1C18]">{tx.category} {tx.person ? `· ${tx.person}` : ''}</div>
-                  <div className="text-sm text-[#7E7870] mt-1 capitalize">{tx.type} · {new Date(tx.created_at).toLocaleString()} {tx.note ? `· ${tx.note}` : ''}</div>
+                  <div className="font-semibold text-[#1F1C18]">{tx.category} {tx.person ? `Â· ${tx.person}` : ''}</div>
+                  <div className="text-sm text-[#7E7870] mt-1 capitalize">{tx.type} Â· {new Date(tx.created_at).toLocaleString()} {tx.note ? `Â· ${tx.note}` : ''}</div>
                 </div>
                 <div className={`font-bold text-lg ${['income','borrowed','settle_received'].includes(tx.type) ? 'text-emerald-600' : 'text-[#1F1C18]'}`}>
-                  {['income','borrowed','settle_received'].includes(tx.type) ? '+' : '-'}₹{tx.amount}
+                  {['income','borrowed','settle_received'].includes(tx.type) ? '+' : '-'}â‚¹{tx.amount}
                 </div>
               </div>
             ))}

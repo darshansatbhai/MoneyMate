@@ -1,88 +1,43 @@
-"""
-Hinglish text se transaction nikalne wala part (Gemini 2.5 Flash).
-
-Bot ka baaki code simple CRUD hai, asli "AI" sirf yahi file hai. Isliye prompt
-aur schema dono ek hi jagah rakhe hain - kal ko accuracy improve karni ho to
-sirf ye file kholni padegi.
-
-Flow: text + current time -> Gemini -> JSON -> Pydantic model -> list
-
-Schema Gemini ko hi de dete hain (response_schema), isliye output ka shape
-guaranteed hai. Phir bhi json.loads ke baad Pydantic se validate karte hain,
-taaki koi field missing ho to error yahin mile, DB me ganda data na jaaye.
-"""
-
-import json
 import os
-from typing import Optional
-
-from dotenv import load_dotenv
+import re
+import json
+import logging
 from google import genai
 from google.genai import types
 from pydantic import BaseModel, Field
+from typing import Optional
+from dotenv import load_dotenv
 
 load_dotenv()
 
-# Key na ho to client None rehta hai aur parse_expense_text clean error deta hai.
-# Isse local setup me poora bot crash nahi hota.
-_api_key = os.getenv("GEMINI_API_KEY")
-client = genai.Client(api_key=_api_key) if _api_key else None
+logger = logging.getLogger(__name__)
 
-MODEL_NAME = "gemini-2.5-flash"
-
+# Initialize Gemini Client
+api_key = os.getenv("GEMINI_API_KEY")
+client = genai.Client(api_key=api_key) if api_key else None
 
 class ParsedTransaction(BaseModel):
-    """
-    Ek transaction ka shape. Field descriptions sirf documentation ke liye nahi
-    hain - response_schema me ye hi Gemini ko batate hain ki kya extract karna
-    hai, isliye wording change karte waqt dhyan rakhna.
-    """
-
-    intent: str = Field(
-        description="One of: expense, income, lent, borrowed, settle_received, settle_paid"
-    )
+    intent: str = Field(description="One of: expense, income, lent, borrowed, settle_received, settle_paid")
     amount: float = Field(description="The numeric amount of the transaction")
-    category: str = Field(
-        description="Category: Food, Travel, Bills, Shopping, Health, Entertainment, Other"
-    )
-    person: Optional[str] = Field(
-        None, description="Person involved if it is an udhaar/settlement transaction"
-    )
+    category: str = Field(description="Category: Food, Travel, Bills, Shopping, Health, Entertainment, Other")
+    person: Optional[str] = Field(None, description="Person involved if it is an udhaar/settlement transaction")
     note: Optional[str] = Field(None, description="Short description of the transaction")
-    date: Optional[str] = Field(
-        None,
-        description=(
-            "ISO 8601 timestamp (YYYY-MM-DDTHH:MM:SS) if the user mentions a specific "
-            "date like yesterday, kal, or a specific day. Null if today/no date mentioned."
-        ),
-    )
-    needs_clarification: bool = Field(
-        False, description="True if vital info is missing (like amount)"
-    )
-    question: Optional[str] = Field(
-        None, description="Question to ask if clarification is needed"
-    )
-
+    date: Optional[str] = Field(None, description="ISO 8601 timestamp (YYYY-MM-DDTHH:MM:SS) if the user mentions a specific date like yesterday, kal, or a specific day. Null if today/no date mentioned.")
+    needs_clarification: bool = Field(False, description="True if vital info is missing (like amount)")
+    question: Optional[str] = Field(None, description="Question to ask if clarification is needed")
 
 class ParsedTransactionList(BaseModel):
-    # Gemini ek message se multiple entries nikaal sakta hai
-    # ("kal uber 300 or aaj khana 200"), isliye hamesha list return karate hain.
-    transactions: list[ParsedTransaction] = Field(
-        description="List of extracted transactions"
-    )
+    transactions: list[ParsedTransaction] = Field(description="List of extracted transactions")
 
-
-# Prompt me examples isliye hain kyunki Hinglish me "diye" / "liye" ka matlab
-# context pe depend karta hai. Udhaar vs expense ka farak sirf examples se
-# clear hota hai - rules likhne se model confuse hota tha.
-PARSER_PROMPT = """
+SYSTEM_INSTRUCTION = """
 You are a highly intelligent financial parsing assistant. Extract ALL transaction details from the user's message.
 Respond strictly in JSON matching the schema, returning a list of transactions. Use the provided "Current Time Context" to resolve relative dates like "kal", "parso", "yesterday", or specific dates to absolute ISO 8601 timestamps.
 
 Categories: Food, Travel, Bills, Shopping, Health, Entertainment, Other
 
-Intent mapping:
 - "Rahul ko 1000 diye" -> lent
+- "Mujhe Rahul ko 1000 dena hai jo baki hai" / "Rahul ko 1000 dena hai" -> borrowed (User owes Rahul)
+- "Rahul se 1000 lena hai jo baki hai" / "Rahul se 1000 lena hai" -> lent (Rahul owes user)
 - "Rahul ne 800 wapis diye" -> settle_received
 - "maine Rahul ko 300 wapis diye" -> settle_paid
 - "Rahul se 200 liye" -> borrowed
@@ -110,40 +65,57 @@ Examples:
    {"transactions": [{"intent": "expense", "amount": 0, "category": "Food", "note": "dinner", "needs_clarification": true, "question": "Kitne ka bill tha?", "date": null}]}
 """
 
+CATEGORY_KEYWORDS = {
+    "Travel": ["petrol", "diesel", "fuel", "cng", "uber", "ola", "auto", "cab", "metro", "bus", "train", "flight", "ticket", "vehicle", "fare", "toll", "rapido", "ride"],
+    "Food": ["chai", "tea", "coffee", "water", "bottle", "khana", "dinner", "lunch", "breakfast", "nasta", "nashta", "swiggy", "zomato", "food", "cafe", "restaurant", "burger", "pizza", "samosa", "maggi", "snack", "snacks", "roti", "doodh", "milk", "biryani", "dhaba", "canteen"],
+    "Bills": ["bijli", "electricity", "light bill", "bill", "recharge", "wifi", "rent", "gas", "cylinder", "broadband", "emi", "maintenance", "water bill"],
+    "Shopping": ["shoes", "shoe", "clothes", "cloth", "kapde", "shirt", "pant", "jeans", "shopping", "amazon", "flipkart", "myntra", "dress", "tshirt", "watch", "pantaloons", "zara", "h&m"],
+    "Health": ["medicine", "meds", "medical", "doctor", "hospital", "gym", "pharmacy", "tablet", "clinic", "fees", "treatment", "medicine", "dawa"],
+    "Entertainment": ["movie", "cinema", "theatre", "netflix", "game", "gaming", "prime", "hotstar", "ticket", "party", "outing", "popcorn"],
+}
+
+def guess_category(text: str) -> str:
+    text_low = text.lower()
+    for cat, kws in CATEGORY_KEYWORDS.items():
+        if any(kw in text_low for kw in kws):
+            return cat
+    return "Other"
+
+from hinglish_engine import parse_hinglish_message
+
+def fallback_regex_parser(text: str, current_time_str: str = "") -> list[ParsedTransaction]:
+    """Deterministic, resilient parser powered by the dedicated HinglishEngine."""
+    raw_list = parse_hinglish_message(text, current_time_str)
+    return [ParsedTransaction(**item) for item in raw_list]
+
 
 def parse_expense_text(text: str, current_time_str: str = "") -> list[ParsedTransaction]:
-    """
-    Ek message ko transactions ki list me badalta hai.
+    """Parse natural expense text via Gemini AI, with instant fallback to smart Hinglish engine."""
+    # 1. Try Gemini if client is initialized
+    if client:
+        try:
+            prompt = f"Current Time Context (Resolve dates relative to this): {current_time_str}\n\nUser Message: {text}"
+            response = client.models.generate_content(
+                model='gemini-2.5-flash',
+                contents=prompt,
+                config=types.GenerateContentConfig(
+                    system_instruction=SYSTEM_INSTRUCTION,
+                    response_mime_type="application/json",
+                    response_schema=ParsedTransactionList,
+                    temperature=0.0
+                ),
+            )
+            parsed_json = json.loads(response.text)
+            txs = [ParsedTransaction(**t) for t in parsed_json.get("transactions", [])]
+            if txs:
+                return txs
+        except Exception as e:
+            logger.warning(f"Gemini API request failed ({e}). Seamlessly engaging smart Hinglish fallback engine...")
 
-    current_time_str bot se aata hai kyunki "kal" ka matlab server ki date se
-    nikalta hai. Time yahan andar calculate nahi karte, warna test me clock
-    fix karna mushkil ho jaata.
+    # 2. Smart Hinglish Fallback Engine (100% resilient offline / quota exceeded)
+    fallback_txs = fallback_regex_parser(text, current_time_str)
+    if fallback_txs:
+        return fallback_txs
 
-    Sync function hai (Gemini SDK blocking hai), isliye bot.py ise
-    asyncio.to_thread me chalata hai - nahi to poora event loop block ho jaata.
-    """
-    if not client:
-        raise RuntimeError(
-            "GEMINI_API_KEY missing hai - .env me daalo, warna parsing nahi hogi."
-        )
+    return []
 
-    prompt = (
-        f"Current Time Context (Resolve dates relative to this): {current_time_str}\n\n"
-        f"User Message: {text}"
-    )
-
-    response = client.models.generate_content(
-        model=MODEL_NAME,
-        contents=prompt,
-        config=types.GenerateContentConfig(
-            system_instruction=PARSER_PROMPT,
-            response_mime_type="application/json",
-            response_schema=ParsedTransactionList,
-            # temperature 0 rakha hai: same message pe same result chahiye,
-            # creative output yahan kaam ka nahi hai.
-            temperature=0.0,
-        ),
-    )
-
-    payload = json.loads(response.text)
-    return [ParsedTransaction(**item) for item in payload.get("transactions", [])]

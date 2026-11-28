@@ -1,45 +1,36 @@
-# MoneyMate Dashboard
+This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
 
-Next.js 16 app that serves both the public landing site and the private per-user dashboard.
+## Getting Started
 
-## Run locally
-
-```bash
-npm install
-npm run dev      # http://localhost:3000
-```
-
-Create `.env.local` with:
-
-```
-SUPABASE_URL=...
-SUPABASE_SERVICE_KEY=...
-```
-
-Both values are read only on the server (`src/lib/supabaseServer.ts`). Never add a `NEXT_PUBLIC_` variant of the service key.
-
-## Routes
-
-| Route | What it does |
-| --- | --- |
-| `/` | Rewritten to `public/landing.html` (marketing site) |
-| `/d/<token>` | Server-side token lookup, then renders the dashboard |
-| `/api/d/<token>` | Server-only JSON data for the dashboard (polled every 10s) |
-| `/pages/*.html` | Documentation, FAQ, Privacy, Terms |
-| `/robots.txt`, `/sitemap.xml` | Static SEO files |
-
-Invalid or unknown tokens show a "Link Invalid" page and the API returns `404`.
-Dashboard responses are `Cache-Control: no-store`.
-
-## Build
+First, run the development server:
 
 ```bash
-npm run build
-npm start
+npm run dev
+# or
+yarn dev
+# or
+pnpm dev
+# or
+bun dev
 ```
 
-There is no root `page.tsx`; `/` is handled by the rewrite in `next.config.ts`.
+Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
 
-## Deploy
+You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
 
-Vercel project with **Root Directory = `dashboard`**. Security and cache headers come from `vercel.json`.
+This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+
+## Learn More
+
+To learn more about Next.js, take a look at the following resources:
+
+- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
+- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+
+You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+
+## Deploy on Vercel
+
+The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+
+Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.

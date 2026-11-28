@@ -4,21 +4,40 @@ dashboard/node_modules/
 
 # Build output
 dashboard/.next/
+.next/
 dashboard/out/
+out/
 dashboard/build/
+build/
+dist/
 *.tsbuildinfo
 
 # Python
 __pycache__/
 *.py[cod]
+*$py.class
+*.so
 .venv/
 venv/
+.pytest_cache/
+.coverage
+htmlcov/
+
+# Local SQLite databases
+*.db
+*.sqlite3
+bot/moneymate_local.db
 
 # Environment & secrets (never commit real keys)
 .env
-.env.*
+.env*
+*.env
+*.local
+bot/.env
+dashboard/.env*
 !.env.example
 !*.env.example
+!**/.env.example
 
 # Deployment / editor tooling
 .vercel/
@@ -26,9 +45,14 @@ venv/
 .idea/
 .vscode/
 
+# Playwright & generated statement previews
+preview/*.png
+!preview/.gitkeep
+
 # OS
 .DS_Store
 Thumbs.db
+desktop.ini
 
 # Local cleanup folder: files kept only so they can be deleted. Not part of the project.
 _unused/
