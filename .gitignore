@@ -32,3 +32,8 @@ Thumbs.db
 
 # Local cleanup folder: files kept only so they can be deleted. Not part of the project.
 _unused/
+
+# College reference material (university PDFs/PPT and old snapshot copies).
+# Only our own notes, sources and the built report/PPT get committed.
+Refrences_docs/_reference/
+Refrences_docs/__pycache__/
