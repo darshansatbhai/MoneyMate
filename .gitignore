@@ -37,3 +37,8 @@ _unused/
 # Only our own notes, sources and the built report/PPT get committed.
 Refrences_docs/_reference/
 Refrences_docs/__pycache__/
+
+# Temporary artefacts of build_docs.py, cleaned up on exit.
+Refrences_docs/_figpanel_*.png
+Refrences_docs/_front.pdf
+Refrences_docs/_main.pdf
