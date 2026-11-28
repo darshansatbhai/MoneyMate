@@ -4,6 +4,10 @@ An AI-powered Telegram bot that tracks expenses just by chatting — plus a secu
 
 **College project** · B.Tech 3rd Year · Submission: 21 December
 
+**Repo:** https://github.com/darshansatbhai/MoneyMate · **Live site:** https://moneymate-website.vercel.app · **Bot:** https://t.me/HeyMoneyMate_bot
+
+**Team:** Darshan Satbhai (2402106047) · Anant Bhavsar (2402106004) · Saumya Bansal (2402106001) · Riya Koshti (2402106013) — full split in [CONTRIBUTORS.md](CONTRIBUTORS.md) and [docs/00_Team_and_Contributions.md](docs/00_Team_and_Contributions.md).
+
 ---
 
 ## What it does
@@ -113,6 +117,20 @@ Documented in `bot/.env.example`. Real values are never committed.
 ## Documentation
 
 Project documents live in [`docs/`](docs/): PRD, SRS, system architecture, use cases, database schema, API/integrations, test plan and project report.
+
+## Known issues
+
+- Rate limit (20 messages/minute) memory me hai — server restart pe reset ho jaata hai.
+- Bot sirf 1-on-1 chat ke liye hai, group chat support nahi hai.
+- Udhaar person ke naam se match hota hai; `Rahul` aur `rahul kumar` alag maane jaate hain.
+- Gemini ka free-tier quota khatam hone par nayi entry save nahi hoti (bot error deta hai).
+
+## Credits (AI tools)
+
+- **Product:** transaction parsing Google **Gemini 2.5 Flash** se hoti hai (`google-genai` + Pydantic schema).
+- **Development:** code aur docs me **Codebuff** (AI coding agent) ki madad li gayi — refactoring, dashboard code aur document structure. Design decisions, testing aur final wording team ne kiya.
+- AI tools ki poori list aur acknowledgment line: [docs/09_AI_Usage_and_Credits.md](docs/09_AI_Usage_and_Credits.md).
+- Is repository me koi API key ya credential commit nahi hai.
 
 ---
 
