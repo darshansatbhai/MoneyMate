@@ -9,7 +9,7 @@
 Most expense tracking applications require users to install a heavy app, navigate through complex UI menus, and manually fill out forms (Amount, Category, Date, Note) just to log a simple transaction. People often forget to log expenses or track IOUs because the process involves too much friction.
 
 ## 3. Solution
-Money Mate is an AI-powered expense tracker that lives directly inside Telegram. It removes friction by allowing users to log expenses, incomes, and IOUs just by chatting normally using text or voice. The AI automatically parses natural language (including Hindi, Hinglish, and English) and structures the data automatically.
+Money Mate is an AI-powered expense tracker that lives directly inside Telegram. It removes friction by allowing users to log expenses, incomes, and IOUs just by chatting normally in plain text (voice notes, photos and PDFs are not accepted). The AI automatically parses natural language (including Hindi, Hinglish, and English) and structures the data automatically.
 
 ## 4. Target Audience
 - College students managing allowances and shared expenses.
@@ -21,7 +21,7 @@ Money Mate is an AI-powered expense tracker that lives directly inside Telegram.
 - **Natural Language Input:** "Chai aur samosa 60 rupaye", "Salary aayi 45k".
 - **Multi-lingual Support:** Understands English, Hindi, and Hinglish natively.
 - **IOU Ledger:** Tracks who owes you money and who you owe ("Rahul ko 500 diye").
-- **Voice Support:** Users can send voice notes to log expenses on the go.
+- **Statement Card:** Pick a range (today / week / month / previous month) and the bot renders that range as a clean statement card image.
 - **Zero App Install:** Works completely via Telegram.
 - **Automated Summaries:** "Show my monthly report" generates an instant breakdown.
 

@@ -152,7 +152,6 @@ Documented in `bot/.env.example`. Real values are never committed.
 | `GEMINI_API_KEY` | bot | AI transaction parsing |
 | `SUPABASE_URL` | bot, dashboard | Supabase project URL |
 | `SUPABASE_SERVICE_KEY` | bot, dashboard | Server-side DB access (never expose) |
-| `DASHBOARD_BASE_URL` | bot | Base URL for the optional token link |
 
 ## Deployment
 

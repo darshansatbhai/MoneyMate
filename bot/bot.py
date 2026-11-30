@@ -211,13 +211,6 @@ async def undo_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
 
 async def send_report(message_obj, telegram_id, name):
     db_user = upsert_user(telegram_id, name)
-    token = db_user.get("dashboard_token") if db_user else ""
-    dashboard_url = os.getenv("DASHBOARD_BASE_URL", "https://moneymate-website.vercel.app").rstrip("/")
-    
-    if "moneymate-website.vercel.app" in dashboard_url:
-        full_url = f"{dashboard_url}/dashboard?token={token}" if token else dashboard_url
-    else:
-        full_url = f"{dashboard_url}/d/{token}" if token else dashboard_url
     
     total, top_categories = get_month_expense_summary(db_user['id']) if db_user else (0.0, [])
     
@@ -230,8 +223,7 @@ async def send_report(message_obj, telegram_id, name):
         f"📊 <b>Monthly Summary</b>\n"
         f"Total Spent: <b>₹{total:.2f}</b>"
         f"{cat_text}\n\n"
-        f"🔗 <b>Dashboard Link:</b>\n{full_url}\n\n"
-        f"💻 <i>Local: http://127.0.0.1:3000/d/{token}</i>"
+        f"🧾 <b>Full statement:</b> /statement bhejo — range chun ke card generate ho jayega."
     )
 
 async def report_command(update: Update, context: ContextTypes.DEFAULT_TYPE):

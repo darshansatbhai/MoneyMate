@@ -36,10 +36,12 @@
 2. System formats a markdown table.
 3. System sends report via Telegram.
 
-## 5. Use Case: Voice Logging
+## 5. Use Case: Generating a Statement
 **Actor:** User
-**Trigger:** User records and sends a voice note.
+**Trigger:** User sends `/statement`.
 **Flow:**
-1. System downloads the audio file from Telegram.
-2. Audio is passed through a Speech-to-Text API.
-3. The resulting text is passed to the AI Parser (Flow continues as Use Case 1).
+1. Bot asks for the range: today, this week, this month or previous month.
+2. System fetches that range's transactions from Supabase and fills the statement HTML template.
+3. Playwright renders the template with Chromium into a high-resolution PNG (Devanagari fonts are installed in the deployment image).
+4. Bot sends the statement card, plus an "Original Document (High Quality)" button that sends the same PNG as a document.
+5. Voice notes, photos and PDFs are never used as input — entry is text only.

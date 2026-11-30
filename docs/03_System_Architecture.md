@@ -18,12 +18,12 @@ The architecture is divided into three core tiers:
 - Exposes a `GET /health` route for the host's uptime checks.
 - Deployed as an always-on process (`bot/Procfile` -> `uvicorn webhook:app`), so it runs 24/7 without a laptop.
 - Handles user authentication (via Telegram ID).
-- Routes messages (Text/Voice) to the AI Parser.
+- Routes text messages to the AI Parser; only `message.text` is accepted and attachments are ignored.
 
 ### 2.3 AI NLP Parser
 - Uses an LLM (e.g., Gemini or OpenAI) via system prompts.
 - Takes unstructured text and returns a strictly formatted JSON object containing `intent`, `amount`, `category`, and `person`.
-- Converts voice notes to text using Whisper API or Telegram's native voice recognition before parsing.
+- No speech-to-text step exists, because the bot accepts text only.
 
 ### 2.4 Database (PostgreSQL)
 - Relational database to ensure ACID compliance for financial records.

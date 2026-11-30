@@ -10,12 +10,12 @@ Money Mate successfully demonstrates how conversational AI can eliminate the fri
 
 ## 3. Technical Challenges Overcome
 - **State Management without Sessions:** Designing a stateless architecture where the LLM parses the exact intent in a single shot rather than relying on multi-turn conversations.
-- **Telegram Voice Handling:** Telegram sends voice notes in `.ogg` format, which required specific processing pipelines before passing to Speech-to-Text models.
+- **Statement Rendering inside Telegram:** The statement had to be a pixel-accurate image produced from an HTML template, so the deployment image ships Chromium with Devanagari fonts and the render still finishes fast enough for a chat reply.
 
 ## 4. Future Enhancements
-- **Receipt Scanning:** Allow users to send photos of bills and extract line items automatically using OCR and Vision models.
+- **PDF Statement Export:** Offer the same rendered statement as a PDF file instead of a PNG image.
 - **Group Splitting:** Integrate group chat capabilities where the bot can calculate "who owes who" after a group trip.
-- **Data Visualizations:** Send generated pie charts and trend graphs directly as images in the chat.
+- **Richer Statement Cards:** Add category charts and trend lines to the statement card itself, drawn inside the rendered image.
 
 ## 5. Conclusion
 Money Mate proves that the future of utility software lies in ambient, conversational interfaces rather than standalone applications. As language models continue to improve in speed and accuracy, natural language will become the primary interface for personal finance management.

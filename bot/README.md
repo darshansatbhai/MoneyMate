@@ -18,7 +18,6 @@ Data flow:
 
 ```
 Telegram → webhook.py → bot.py (handlers) → parser.py → db.py → Supabase
-                                                     ↘ dashboard (/d/<token>)
 ```
 
 ## Local setup
@@ -26,7 +25,7 @@ Telegram → webhook.py → bot.py (handlers) → parser.py → db.py → Supaba
 ```bash
 pip install -r requirements.txt
 cp .env.example .env      # TELEGRAM_BOT_TOKEN, GEMINI_API_KEY, SUPABASE_URL,
-                          # SUPABASE_SERVICE_KEY, DASHBOARD_BASE_URL
+                          # SUPABASE_SERVICE_KEY
 python bot.py             # polling mode (webhook ke bina)
 ```
 

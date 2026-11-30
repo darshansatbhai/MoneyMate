@@ -17,5 +17,3 @@ services:
         sync: false
       - key: GEMINI_API_KEY
         sync: false
-      - key: DASHBOARD_URL
-        value: https://moneymate-website.vercel.app

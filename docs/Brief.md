@@ -1,3 +1,9 @@
+STATUS NOTE (read this first)
+Ye original project brief hai. Shipped scope usse do jagah alag hai: input sirf
+text hai (voice/photo/PDF nahi) aur bot /report me dashboard link nahi bhejta —
+wo monthly summary aur /statement ka rendered card bhejta hai. Final wording
+README aur docs/01–09 me hai; ye file sirf history ke liye rakhi hai.
+
 PROJECT BRIEF: MoneyMate (college semester project)
 Title: "MoneyMate: AI Expense Manager Chatbot for Telegram"
 

@@ -24,7 +24,7 @@ GitHub handles: Darshan — `darshansatbhai`. Baaki members apna handle
 ## 2. Who did what
 
 **Darshan Satbhai — bot core**
-- Telegram handlers: `/start`, `/report`, `/owed`, `/undo`, `/menu` aur normal text/voice messages.
+- Telegram handlers: `/start`, `/report`, `/owed`, `/undo`, `/menu` aur normal text messages (voice/image input support nahi hai).
 - FastAPI webhook `POST /telegram`, secret header check, aur Telegram ke retry par duplicate entry na bane (update idempotency).
 - Supabase me user create/lookup, `dashboard_token` generate karna, aur Render par deploy.
 - Bot replies ka wording aur inline "Undo" button.
@@ -38,7 +38,7 @@ GitHub handles: Darshan — `darshansatbhai`. Baaki members apna handle
 **Saumya Bansal — dashboard**
 - `/d/<token>` page: summary cards, category chart (Recharts), transaction history.
 - `/api/d/<token>` route: token se user nikalna aur sirf usi user ke rows bhejna (server-side service key, browser me kabhi nahi).
-- PDF statement export (jsPDF) aur mobile layout.
+- Dashboard ka PDF export (jsPDF) aur mobile layout (bot ka statement PNG image hi rehta hai).
 - Token galat ho to "Invalid link" state, bina data leak ke.
 
 **Riya Koshti — landing, docs aur submission**
@@ -68,7 +68,7 @@ Har Saturday 30 minute ka sync: kya hua, kya atka, agle hafte kya. Decision wahi
 | 03–09 Aug 2026 | Idea freeze, PRD, Telegram bot skeleton, Supabase project | Riya, Darshan |
 | 10–31 Aug 2026 | Handlers, DB schema (`users`, `transactions`), first working expense entry | Darshan |
 | 01–07 Sep 2026 | Gemini parser, Pydantic schema, intent mapping, test cases | Anant |
-| 08 Sep – 05 Oct 2026 | `/report`, `/owed`, udhaar and settlement logic, voice note support | Darshan, Anant |
+| 08 Sep – 05 Oct 2026 | `/report`, `/owed`, udhaar and settlement logic | Darshan, Anant |
 | 06–19 Oct 2026 | Dashboard route, token based page, charts, PDF export | Saumya |
 | 20 Oct – 16 Nov 2026 | Landing site, 4 sub-pages, docs 01–08, RLS and deploy fixes | Riya, Saumya, Darshan |
 | 17 Nov – 05 Dec 2026 | Testing pass, college format report, PPT, submission cleanup | Sab |
