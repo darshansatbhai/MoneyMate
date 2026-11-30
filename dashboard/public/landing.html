@@ -897,7 +897,14 @@
       font-family: var(--display);
       font-weight: 500;
       font-size: 28px;
+      line-height: 1.15;
       margin: 0 0 12px;
+    }
+
+    @media (min-width: 901px) {
+      .bento-card h3 {
+        text-wrap: balance;
+      }
     }
 
     .bento-card p {
@@ -946,6 +953,10 @@
 
     .ledger-row:last-child b {
       color: var(--muted);
+    }
+
+    .bento-row p {
+      margin-bottom: 0;
     }
 
     /* Voice & receipt visual */
