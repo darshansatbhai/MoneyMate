@@ -60,4 +60,4 @@ async def telegram_webhook(request: Request):
 
 @app.get("/health")
 async def health_check():
-    return {"status": "ok", "message": "MoneyMate Bot is running"}
+    return {"status": "ok", "message": "MoneyMate Bot is running", "commit": os.getenv("RENDER_GIT_COMMIT", "local")[:7]}
