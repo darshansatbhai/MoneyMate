@@ -1,63 +1,107 @@
 # MoneyMate 💸
 
-An AI-powered Telegram bot that tracks expenses just by chatting — plus a secure web dashboard that shows the user's ledger, charts and Udhaar (lending) balances.
+An AI-powered Telegram bot that tracks money just by chatting. Send a line like
+`chai 20` or `Rahul ko 500 diye dinner ke liye` and the bot saves it as a
+transaction with the correct date, type, category and person — income, expenses
+and Udhaar (money lent or borrowed) all in one place.
 
-**College project** · B.Tech 3rd Year · Submission: 21 December
+**College project** — B.Tech 3rd Year, Department of Computer Science and
+Applications (SCSA), Shreyarth University, Ahmedabad (2026–2027).
 
-**Repo:** https://github.com/darshansatbhai/MoneyMate · **Live site:** https://moneymate-website.vercel.app · **Bot:** https://t.me/HeyMoneyMate_bot
+| Name | Enrollment No. | Module |
+| --- | --- | --- |
+| Darshan Satbhai | 2402106047 | Bot core, webhook, deployment |
+| Anant Bhavsar | 2402106004 | AI parser and test cases |
+| Saumya Bansal | 2402106001 | Dashboard and data access |
+| Riya Koshti | 2402106013 | Landing site, docs, report and PPT |
 
-**Team:** Darshan Satbhai (2402106047) · Anant Bhavsar (2402106004) · Saumya Bansal (2402106001) · Riya Koshti (2402106013) — full split in [CONTRIBUTORS.md](CONTRIBUTORS.md) and [docs/00_Team_and_Contributions.md](docs/00_Team_and_Contributions.md).
+Full module split: [`CONTRIBUTORS.md`](CONTRIBUTORS.md) and
+[`docs/00_Team_and_Contributions.md`](docs/00_Team_and_Contributions.md).
+
+- **Bot:** <https://t.me/HeyMoneyMate_bot>
+- **Landing site:** <https://moneymate-website.vercel.app>
 
 ---
 
 ## What it does
 
-- **Chat-based entry** — send a message like `kal uber 300` or `Rahul ko 500 diye dinner ke liye` to the Telegram bot.
-- **AI parsing** — Gemini 2.5 Flash turns free-form Hindi / Hinglish / English into structured transactions (intent, amount, category, person, note).
-- **Multiple entries in one message** — `1st ko 100 ka petrol, 2nd ko 200 ki coffee` is split into two transactions.
-- **Udhaar tracking** — `lent`, `borrowed`, `settle_paid`, `settle_received` with a per-person balance.
-- **Private dashboard** — every user gets a random `dashboard_token`; the bot shares `https://<domain>/d/<token>`. No signup, no password, no public listing.
-- **Reports** — income vs expense summary, category charts, transaction history and a PDF statement export.
+- **Text-only entry** — every transaction is created from a normal chat message
+  (Hindi, Hinglish or English). The bot accepts text only: voice notes, photos
+  and PDFs are not supported input.
+- **AI parsing** — Gemini 2.5 Flash turns free-form text into a structured
+  transaction (type, amount, category, person, note, date) validated by a
+  Pydantic schema.
+- **Multiple entries in one message** — `1st ko 100 ka petrol, 2nd ko 200 ki
+  coffee` is split into two transactions.
+- **Udhaar tracking** — `lent`, `borrowed`, `settle_paid` and `settle_received`
+  with a per-person balance.
+- **Monthly summary** — `/report` shows the month's total spend and the top
+  categories.
+- **Statement** — `/statement` renders the chosen range (today / week / month /
+  previous month) as a statement card, and can send the same document at full
+  size. The statement is an HTML template rendered with Playwright into a
+  high-resolution PNG — not a PDF.
+- **Safe edits** — `/undo` soft-deletes the last entry (`deleted_at`), so nothing
+  is lost from the database.
+
+### Bot commands
+
+| Command | Purpose |
+| --- | --- |
+| `/start` | Create the account and show the main keyboard |
+| `/menu` | Buttons for the common actions |
+| `/owed` | Udhaar balances, person by person |
+| `/report` | This month's summary |
+| `/statement` | Statement card for a date range |
+| `/hisab` | Full history summary |
+| `/undo` | Remove the last entry |
 
 ## Architecture at a glance
 
 ```
 Telegram App ──► FastAPI webhook (Python) ──► Gemini 2.5 Flash (parse)
+                        │                            │
+                        │                     Pydantic validation
+                        ▼
+                  Supabase PostgreSQL  ◄── soft delete + udhaar queries
                         │
                         ▼
-                  Supabase PostgreSQL
+          Playwright renders the statement HTML template
                         │
-  Browser ──► Next.js dashboard (/d/<token>) ──► /api/d/<token> (server, service key)
+                        ▼
+        statement card PNG  +  full-size statement PNG  ──► Telegram
 ```
 
-Secrets stay on the server. The browser never receives the Supabase service key; the dashboard reads data through a Next.js route handler.
+Secrets stay on the server: the Telegram token, Gemini key and the Supabase
+service key live in environment variables and are never committed or sent to a
+browser.
 
-## Folder structure
+## Repository layout
 
 ```
-MoneyMate-Website/
+MoneyMate/
 ├── bot/                        Python backend
-│   ├── bot.py                  Bot entry point + command handlers
-│   ├── parser.py               AI transaction parser (Gemini)
-│   ├── db.py                   Supabase queries
+│   ├── bot.py                  Bot entry point, commands and statement flow
+│   ├── parser.py               AI transaction parser (Gemini + Pydantic)
+│   ├── hinglish_engine.py      Rule-based fallback for Hinglish amounts/dates
+│   ├── db.py                   Supabase queries (users, transactions, udhaar)
+│   ├── statement_service.py    HTML → PNG statement rendering
+│   ├── moneymate_statement_template.html
 │   ├── webhook.py              FastAPI webhook + /health
-│   ├── scripts/                Manual DB helpers (schema check, dummy data, token lookup)
+│   ├── scripts/                Manual DB helpers
 │   ├── tests/                  Parser tests
 │   ├── requirements.txt
-│   ├── Procfile                Render / Railway process definition
+│   ├── Procfile                Process definition for deployment
 │   └── .env.example            Environment template (copy to .env)
-│
-├── dashboard/                  Next.js 16 app (landing site + dashboard)
-│   ├── src/app/                Routes: `/` (landing), `/d/[token]`, `/api/d/[token]`
-│   ├── src/components/         Dashboard UI (charts, tables, PDF export)
-│   ├── src/lib/                Server-side Supabase client
+├── dashboard/                  Next.js 16 app: landing site + token page
+│   ├── src/app/                `/` landing, `/d/[token]` view, `/api/d/[token]`
 │   ├── public/                 Static landing site, pages and assets
 │   ├── next.config.ts          Rewrite `/` → `/landing.html`
-│   ├── vercel.json             Security headers + caching
-│   └── README.md
-│
-├── docs/                       College documentation (PRD, SRS, architecture, test plan…)
-├── _unused/                    Nothing here is used by the app — safe to delete (see its README)
+│   └── vercel.json             Security headers + caching
+├── docs/                       College documentation (see below)
+├── preview/                    Generated statement previews (ignored by git)
+├── Dockerfile                  Playwright + fonts + bot image
+├── render.yaml                 Render service definition
 └── README.md
 ```
 
@@ -67,10 +111,10 @@ MoneyMate-Website/
 | --- | --- |
 | Bot backend | Python 3.12, FastAPI, python-telegram-bot 21, Uvicorn |
 | AI parsing | Google Gemini 2.5 Flash (`google-genai`), Pydantic schema |
-| Database | Supabase (PostgreSQL) |
+| Database | Supabase (PostgreSQL), soft delete via `deleted_at` |
+| Statement | Plain HTML/CSS template + Playwright (Chromium → PNG) |
 | Web app | Next.js 16 (App Router), React 19, TypeScript, Tailwind CSS 4 |
-| Charts / PDF | Recharts, Lucide icons, jsPDF + jspdf-autotable |
-| Hosting | Vercel (dashboard), Render / Railway (bot) |
+| Hosting | Render (bot, Docker), Vercel (landing site) |
 
 ## Local setup
 
@@ -81,13 +125,14 @@ cd bot
 python -m venv .venv
 source .venv/Scripts/activate     # Windows: .venv\Scripts\activate
 pip install -r requirements.txt
+playwright install chromium
 cp .env.example .env              # then fill in real values
 uvicorn webhook:app --reload --port 8000
 ```
 
 For local polling without a public webhook, run `python bot.py`.
 
-### 2. Dashboard
+### 2. Landing site / token page
 
 ```bash
 cd dashboard
@@ -95,7 +140,7 @@ npm install
 npm run dev
 ```
 
-Open <http://localhost:3000>. `/` serves the landing page, and `/d/<token>` opens a dashboard when the token exists in the `users` table.
+Open <http://localhost:3000>.
 
 ## Environment variables
 
@@ -107,31 +152,41 @@ Documented in `bot/.env.example`. Real values are never committed.
 | `GEMINI_API_KEY` | bot | AI transaction parsing |
 | `SUPABASE_URL` | bot, dashboard | Supabase project URL |
 | `SUPABASE_SERVICE_KEY` | bot, dashboard | Server-side DB access (never expose) |
-| `DASHBOARD_BASE_URL` | bot | Base URL used to build `/d/<token>` links |
+| `DASHBOARD_BASE_URL` | bot | Base URL for the optional token link |
 
 ## Deployment
 
-- **Dashboard (Vercel):** set the project **Root Directory** to `dashboard`, then add `SUPABASE_URL` and `SUPABASE_SERVICE_KEY` as environment variables.
-- **Bot (Render / Railway):** deploy the `bot/` folder using its `Procfile`, set the same variables plus `TELEGRAM_BOT_TOKEN`, `GEMINI_API_KEY` and `DASHBOARD_BASE_URL`, then point the Telegram webhook at `https://<service>/telegram`.
+- **Bot (Render):** `render.yaml` builds the `Dockerfile` (Playwright image with
+  Devanagari fonts). Set `TELEGRAM_BOT_TOKEN`, `GEMINI_API_KEY`, `SUPABASE_URL`,
+  `SUPABASE_SERVICE_KEY` and `WEBHOOK_URL`, then point the Telegram webhook at
+  `https://<service>/telegram`.
+- **Landing site (Vercel):** project root `dashboard`, with `SUPABASE_URL` and
+  `SUPABASE_SERVICE_KEY` as environment variables.
 
 ## Documentation
 
-Project documents live in [`docs/`](docs/): PRD, SRS, system architecture, use cases, database schema, API/integrations, test plan and project report.
+| Document | Contents |
+| --- | --- |
+| [`docs/00_Team_and_Contributions.md`](docs/00_Team_and_Contributions.md) | Team, roles and module ownership |
+| [`docs/01_PRD_Product_Requirements_Document.md`](docs/01_PRD_Product_Requirements_Document.md) | Problem, users, scope |
+| [`docs/02_SRS_Software_Requirements_Specification.md`](docs/02_SRS_Software_Requirements_Specification.md) | Functional and non-functional requirements |
+| [`docs/03_System_Architecture.md`](docs/03_System_Architecture.md) | Architecture, DFD and data flow |
+| [`docs/04_Use_Cases_and_Flows.md`](docs/04_Use_Cases_and_Flows.md) | Use cases and conversation flows |
+| [`docs/05_Database_Schema_and_Storage.md`](docs/05_Database_Schema_and_Storage.md) | Tables, columns and constraints |
+| [`docs/06_API_and_Integrations.md`](docs/06_API_and_Integrations.md) | Telegram, Gemini and Supabase integration |
+| [`docs/07_Test_Plan_and_QA.md`](docs/07_Test_Plan_and_QA.md) | Test cases and results |
+| [`docs/08_Project_Report_and_Conclusion.md`](docs/08_Project_Report_and_Conclusion.md) | Report summary and future scope |
+| [`docs/09_AI_Usage_and_Credits.md`](docs/09_AI_Usage_and_Credits.md) | Where AI assistance was used |
 
-## Known issues
+Bot screenshots are in [`docs/screenshots/`](docs/screenshots/).
 
-- Rate limit (20 messages/minute) memory me hai — server restart pe reset ho jaata hai.
-- Bot sirf 1-on-1 chat ke liye hai, group chat support nahi hai.
-- Udhaar person ke naam se match hota hai; `Rahul` aur `rahul kumar` alag maane jaate hain.
-- Gemini ka free-tier quota khatam hone par nayi entry save nahi hoti (bot error deta hai).
+## Scope and limitations
 
-## Credits (AI tools)
-
-- **Product:** transaction parsing Google **Gemini 2.5 Flash** se hoti hai (`google-genai` + Pydantic schema).
-- **Development:** code aur docs me **Codebuff** (AI coding agent) ki madad li gayi — refactoring, dashboard code aur document structure. Design decisions, testing aur final wording team ne kiya.
-- AI tools ki poori list aur acknowledgment line: [docs/09_AI_Usage_and_Credits.md](docs/09_AI_Usage_and_Credits.md).
-- Is repository me koi API key ya credential commit nahi hai.
+- Input is text only — no voice notes, no receipt photos, no PDF uploads.
+- The statement is shared as an image; a PDF export is a future enhancement.
+- A token-based web view (`/d/<token>`) exists in `dashboard/` for development
+  and demonstration; the bot's statement card is the primary report.
 
 ---
 
-*MoneyMate — Log expenses just by chatting.*
+*MoneyMate — log money just by chatting.*
