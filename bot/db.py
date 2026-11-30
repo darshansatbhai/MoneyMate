@@ -2,6 +2,7 @@ import os
 import uuid
 import sqlite3
 import logging
+import time
 from datetime import datetime
 from zoneinfo import ZoneInfo
 from supabase import create_client, Client
@@ -252,6 +253,39 @@ def get_month_expense_summary(user_id: str) -> tuple[float, list[tuple[str, floa
         
     top_categories = sorted(cat_totals.items(), key=lambda x: x[1], reverse=True)[:3]
     return total, top_categories
+
+# --- Storage health: is Supabase actually answering? ---
+_last_check = {"at": 0.0, "ok": None}
+
+def supabase_reachable(force: bool = False) -> bool:
+    """Cached ping so handlers know whether writes really persist."""
+    if not supabase:
+        return False
+    now = time.time()
+    if not force and _last_check["ok"] is not None and now - _last_check["at"] < 300:
+        return _last_check["ok"]
+    try:
+        supabase.table("users").select("id").limit(1).execute()
+        ok = True
+    except Exception as e:
+        logger.error(f"Supabase unreachable: {e}")
+        ok = False
+    _last_check.update(at=now, ok=ok)
+    return ok
+
+def storage_status() -> str:
+    if not supabase:
+        return "sqlite (Supabase not configured)"
+    return "supabase" if supabase_reachable() else "sqlite fallback (Supabase unreachable)"
+
+def storage_warning() -> str:
+    """Empty string when entries are persisted in Supabase."""
+    if not supabase:
+        return "⚠️ Supabase configured nahi hai — entries sirf temporary storage me hain."
+    if not supabase_reachable():
+        return ("⚠️ Supabase se connection nahi hai — ye data sirf temporary storage me hai "
+                "aur bot restart/deploy par chala jayega.")
+    return ""
 
 def get_transactions_in_range(user_id: str, start_iso: str, end_iso: str) -> list[dict]:
     """Get active transactions in a date range, newest first."""

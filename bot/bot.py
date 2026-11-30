@@ -13,7 +13,8 @@ from telegram.ext import (
 
 from db import (
     upsert_user, save_transaction, get_active_udhaar_transactions,
-    soft_delete_latest_transaction, get_month_expense_summary, get_now_ist, KOLKATA_TZ
+    soft_delete_latest_transaction, get_month_expense_summary, get_now_ist, KOLKATA_TZ,
+    storage_warning
 )
 from parser import parse_expense_text, ParsedTransaction
 from statement_service import generate_statement_image_for_user
@@ -219,11 +220,14 @@ async def send_report(message_obj, telegram_id, name):
         cat_lines = [f"• {c}: ₹{a:.2f}" for c, a in top_categories]
         cat_text = "\n\n<b>Top Categories:</b>\n" + "\n".join(cat_lines)
         
+    warn = storage_warning()
+    warn_text = f"\n\n{warn}" if warn else ""
     await message_obj.reply_html(
         f"📊 <b>Monthly Summary</b>\n"
         f"Total Spent: <b>₹{total:.2f}</b>"
         f"{cat_text}\n\n"
         f"🧾 <b>Full statement:</b> /statement bhejo — range chun ke card generate ho jayega."
+        f"{warn_text}"
     )
 
 async def report_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
@@ -239,6 +243,8 @@ async def send_statement(message_obj, telegram_id: int, range_type: str = "week"
 
         png_bytes, summary_text, count = await generate_statement_image_for_user(db_user["id"], range_type)
         if count == 0 or png_bytes is None:
+            warn = storage_warning()
+            warn_tail = f"\n\n{warn}" if warn else ""
             keyboard = InlineKeyboardMarkup([
                 [
                     InlineKeyboardButton("🗓️ Is hafte", callback_data="stmt_range_week"),
@@ -249,7 +255,7 @@ async def send_statement(message_obj, telegram_id: int, range_type: str = "week"
                 ]
             ])
             await wait_msg.edit_text(
-                f"❌ <b>Is range me koi entry nahi mili.</b>\nKoi doosri range select karke dekhein:",
+                f"❌ <b>Is range me koi entry nahi mili.</b>\nKoi doosri range select karke dekhein:" + warn_tail,
                 parse_mode="HTML",
                 reply_markup=keyboard
             )
@@ -426,6 +432,9 @@ async def handle_text(update: Update, context: ContextTypes.DEFAULT_TYPE) -> int
 
             
             reply_text = "\n".join(replies)
+            warn = storage_warning()
+            if warn:
+                reply_text += f"\n\n{warn}"
             if len(parsed_list) > 1:
                 await wait_msg.edit_text(f"✅ Saved {len(parsed_list)} entries:\n\n{reply_text}", reply_markup=get_post_action_keyboard())
             else:
