@@ -66,3 +66,7 @@ Refrences_docs/__pycache__/
 Refrences_docs/_figpanel_*.png
 Refrences_docs/_front.pdf
 Refrences_docs/_main.pdf
+
+# Built deliverables: report PDF and slide deck live only on disk, never in git.
+Refrences_docs/*.pdf
+Refrences_docs/*.pptx
