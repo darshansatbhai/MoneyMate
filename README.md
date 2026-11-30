@@ -24,6 +24,28 @@
 
 ---
 
+## Quick links
+
+Everything in one place, so nobody has to hunt through folders.
+
+| What | Link |
+| --- | --- |
+| Telegram bot | <https://t.me/HeyMoneyMate_bot> |
+| Landing page | <https://moneymate-website.vercel.app> |
+| Documentation page | <https://moneymate-website.vercel.app/pages/Documentation.html> |
+| FAQ | <https://moneymate-website.vercel.app/pages/FAQ.html> |
+| Privacy | <https://moneymate-website.vercel.app/pages/Privacy.html> |
+| Terms | <https://moneymate-website.vercel.app/pages/Terms.html> |
+| Latest release | <https://github.com/darshansatbhai/MoneyMate/releases/tag/v1.0.0> |
+| Bot source | [`bot/`](bot/) — `bot.py`, `parser.py`, `db.py`, `statement_service.py`, `webhook.py` |
+| Website source | [`dashboard/`](dashboard/) — Next.js app + `public/` landing pages |
+| Project documents | [`docs/`](docs/) — PRD, SRS, architecture, use cases, schema, API, test plan |
+| Report figures and bot screenshots | [`docs/screenshots/`](docs/screenshots/) |
+| Team and module split | [`CONTRIBUTORS.md`](CONTRIBUTORS.md) |
+| License | [`LICENSE`](LICENSE) — MIT |
+
+---
+
 ## Overview
 
 MoneyMate lives inside Telegram. There is no app to install, no form to fill and no
