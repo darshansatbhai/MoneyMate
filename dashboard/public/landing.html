@@ -6,7 +6,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Money Mate — AI Expense Tracker on Telegram (Hindi, Hinglish &amp; English)</title>
   <meta name="description"
-    content="Money Mate is a free AI expense tracker that lives in Telegram. Log expenses, IOUs and income just by chatting in Hindi, Hinglish or English — text, voice or photos. No app to install.">
+    content="Money Mate is a free AI expense tracker that lives in Telegram. Log expenses, IOUs and income just by chatting in Hindi, Hinglish or English — plain text, no app to install.">
   <link rel="canonical" href="https://moneymate-website.vercel.app/">
   <link rel="icon" type="image/png" href="assets/img/logo-128.png">
   <link rel="apple-touch-icon" href="assets/img/logo-512.png">
@@ -1506,7 +1506,7 @@
         <div class="hero-text reveal">
           <div class="label">Telegram Bot · Free</div>
           <h1 class="text-reveal">Log Expenses.<br>Just by <em>Chatting.</em></h1>
-          <p class="text-reveal">Money Mate is a ridiculously fast AI expense tracker on Telegram. Send natural text, audio, or images — in
+          <p class="text-reveal">Money Mate is a ridiculously fast AI expense tracker on Telegram. Send a normal sentence — in
             Hindi, Hinglish or English — and we organize your finances automatically.</p>
 
           <div class="hero-ctas">
@@ -1663,7 +1663,7 @@
             <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
             <polyline points="7 10 12 15 17 10" />
             <line x1="12" y1="15" x2="12" y2="3" />
-          </svg>Export to CSV anytime</span>
+          </svg>Statement card in chat</span>
         <span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
             <polyline points="20 6 9 17 4 12" />
           </svg>Free core features</span>
@@ -1691,7 +1691,7 @@
           <div class="step reveal">
             <span class="step-num">STEP 03</span>
             <h3 class="text-reveal">Just chat</h3>
-            <p>Type, speak or snap a bill. Money Mate figures out the amount, category and people.</p>
+            <p>Type it the way you would text a friend. Money Mate figures out the amount, category and people.</p>
             <span class="bubble">Chai 20, auto 50 🛺</span>
           </div>
         </div>
@@ -1757,7 +1757,7 @@
           <div class="bento-card bento-tall reveal">
             <div class="label" style="margin-bottom: 8px;">Smart Ledger</div>
             <h3 class="text-reveal">Never forget IOUs</h3>
-            <p>Money Mate keeps a running tally of who owes you, and who you owe. Type /ledger to see it anytime.</p>
+            <p>Money Mate keeps a running tally of who owes you, and who you owe. Type /owed to see it anytime.</p>
             <div class="ledger-box">
               <div class="ledger-row"><span>Rahul</span> <b>Owes you ₹2,000</b></div>
               <div class="ledger-row"><span>Aman</span> <b>Owes you ₹500</b></div>
@@ -1767,8 +1767,8 @@
           <div class="bento-card bento-large bento-row reveal">
             <div>
               <div class="label" style="margin-bottom: 8px;">Data Ownership</div>
-              <h3 class="text-reveal">Export Anywhere</h3>
-              <p style="max-width: 300px;">Your data is yours. Download detailed CSV sheets instantly via chat.</p>
+              <h3 class="text-reveal">Statement Anywhere</h3>
+              <p style="max-width: 300px;">Your data is yours. Pick any date range and Money Mate sends the statement straight into your chat.</p>
             </div>
             <svg width="80" height="80" viewBox="0 0 24 24" fill="none" stroke="var(--muted)" stroke-width="1"
               style="opacity:0.3; flex-shrink:0;" aria-hidden="true">
@@ -1781,24 +1781,18 @@
           </div>
           <div class="bento-card bento-large bento-row reveal">
             <div>
-              <div class="label" style="margin-bottom: 8px;">Voice &amp; Photos</div>
-              <h3 class="text-reveal">Speak it. Snap it.</h3>
-              <p style="max-width: 320px;">Too lazy to type? Send a voice note or a photo of the bill — Money Mate
-                transcribes, reads and logs it for you.</p>
+              <div class="label" style="margin-bottom: 8px;">Statements</div>
+              <h3 class="text-reveal">Card in chat. Document on demand.</h3>
+              <p style="max-width: 320px;">Pick a range — today, this week, this month or the previous month — and the
+                statement arrives as a card, plus the same statement as a full size document.</p>
             </div>
             <div class="media-demo" aria-hidden="true">
-              <div class="media-pill voice-msg">
-                <div class="play-btn"><svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor">
-                    <polygon points="5 3 19 12 5 21 5 3"></polygon>
-                  </svg></div>
-                <div class="waveform"><i></i><i></i><i></i><i></i><i></i><i></i></div>
-              </div>
               <div class="receipt">
-                <div><span>Cold Coffee ×2</span><span>₹280</span></div>
-                <div><span>Sandwich</span><span>₹160</span></div>
-                <div class="total"><span>TOTAL</span><span>₹440</span></div>
+                <div><span>Chai</span><span>₹20</span></div>
+                <div><span>Auto</span><span>₹40</span></div>
+                <div class="total"><span>WEEK TOTAL</span><span>₹1,240</span></div>
               </div>
-              <span class="logged">✓ Logged · Food &amp; Drinks</span>
+              <span class="logged">✓ Statement card · This week</span>
             </div>
           </div>
         </div>
@@ -2165,19 +2159,15 @@
 
       // ---------- Chat Animation (Idea 2 & 9) ----------
       const chatData = [
-        { type: 'bot', content: '<b>What can this bot do?</b><br><br>💸 <b>MoneyMate turns everyday chat into a clean expense record.</b><br><br>Just type naturally:<br>• "spent 20 on a water bottle"<br>• "lent 1000 to Rahul"<br>• "Rahul paid back 800"<br><br>✅ Logs amount, category, exact date &amp; time<br>🤝 Tracks who owes you and whom you owe<br>📊 Sends a private link to your monthly report<br>🗣 Understands English and Hinglish<br><br><b>No forms. No extra app. Just chat.</b>', time: '', instant: true },
+        { type: 'bot', content: '<b>What can this bot do?</b><br><br>💸 <b>MoneyMate turns everyday chat into a clean expense record.</b><br><br>Just type naturally:<br>• "spent 20 on a water bottle"<br>• "lent 1000 to Rahul"<br>• "Rahul paid back 800"<br><br>✅ Logs amount, category, exact date &amp; time<br>🤝 Tracks who owes you and whom you owe<br>📊 /report for monthly totals, /statement for a range card<br>🗣 Understands English and Hinglish<br><br><b>No forms. No extra app. Just chat.</b>', time: '', instant: true },
         { type: 'date', text: 'October 3', instant: true },
         { type: 'me', text: 'Rahul ko 1000 udhaar diye', time: '8:18 PM' },
         { type: 'bot', content: '<b>✅ Saved</b><br>Lent out ₹1,000 to Rahul.', time: '8:18 PM' },
-        { type: 'me', voice: true, duration: '0:04', time: '8:25 PM' },
-        { type: 'bot', content: '🎤 <i>"Chai aur samosa, 60 rupaye"</i><br><b>✅ ₹60 · Food &amp; Drinks</b>', time: '8:25 PM' }
+        { type: 'me', text: '/statement', time: '8:25 PM' },
+        { type: 'bot', content: '🧾 <b>Statement · This week</b><br>4 entries · ₹1,240<br>Top: Food ₹760 · Transport ₹480<br><br><i>Tap "Original Document" for the full size copy.</i>', time: '8:25 PM' }
       ];
 
       const chatContainer = document.getElementById('chat-container');
-
-      function createVoiceMsg() {
-        return `<div class="voice-msg"><div class="play-btn"><svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor"><polygon points="5 3 19 12 5 21 5 3"></polygon></svg></div><div class="waveform"><i></i><i></i><i></i><i></i><i></i><i></i></div></div>`;
-      }
 
       async function playChat() {
         chatContainer.innerHTML = '';
@@ -2221,7 +2211,7 @@
             div.style.animationDuration = '0s';
           }
 
-          let content = msg.voice ? createVoiceMsg() : (msg.text || msg.content);
+          let content = msg.text || msg.content;
           if (msg.time) {
             div.style.paddingRight = '60px'; // Prevent short text from overlapping timestamp
             div.style.minWidth = '80px';

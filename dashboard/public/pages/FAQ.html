@@ -23,8 +23,8 @@
   "mainEntity": [
     { "@type": "Question", "name": "Is Money Mate free?", "acceptedAnswer": { "@type": "Answer", "text": "Yes. The basic version of Money Mate is completely free. Core tracking will always be free." } },
     { "@type": "Question", "name": "Which languages does it understand?", "acceptedAnswer": { "@type": "Answer", "text": "English, Hindi, Hinglish and many regional variations." } },
-    { "@type": "Question", "name": "Can I export my data?", "acceptedAnswer": { "@type": "Answer", "text": "Yes. Type /export in the chat to download all your transactions as a CSV file." } },
-    { "@type": "Question", "name": "How does the Ledger feature work?", "acceptedAnswer": { "@type": "Answer", "text": "Tell the bot when you lend or borrow money and type /ledger anytime to see who owes what." } },
+    { "@type": "Question", "name": "Can I export my data?", "acceptedAnswer": { "@type": "Answer", "text": "Yes. Use /statement to get any date range as a statement card, and the same statement can be sent as a full size document in the chat." } },
+    { "@type": "Question", "name": "How does the Ledger feature work?", "acceptedAnswer": { "@type": "Answer", "text": "Tell the bot when you lend or borrow money and type /owed anytime to see who owes what." } },
     { "@type": "Question", "name": "Do I need to download another app?", "acceptedAnswer": { "@type": "Answer", "text": "No. Money Mate lives inside Telegram." } },
     { "@type": "Question", "name": "How do I delete my data?", "acceptedAnswer": { "@type": "Answer", "text": "Send /delete_account to the bot to permanently erase all your data." } }
   ]
@@ -95,17 +95,17 @@
 
       <details class="faq-item">
         <summary>Which languages does it understand?</summary>
-        <p>Money Mate is powered by advanced LLMs (like Gemini/Claude) so it understands English, Hindi, Hinglish, and many other regional variations perfectly. "Bhai 500 ka petrol dalwaya" works just as well as "Spent ₹500 on petrol".</p>
+        <p>Money Mate is powered by Google Gemini 2.5 Flash, so it understands English, Hindi and Hinglish written as plain text. "Bhai 500 ka petrol dalwaya" works just as well as "Spent ₹500 on petrol".</p>
       </details>
 
       <details class="faq-item">
         <summary>Can I export my data?</summary>
-        <p>Absolutely. Your data belongs to you. You can export all your transactions into a clean CSV file at any time by typing <code>/export</code> in the chat.</p>
+        <p>Absolutely. Your data belongs to you. Pick any date range with <code>/statement</code> and the bot sends that period as a statement card, plus the same statement as a full size document you can keep.</p>
       </details>
 
       <details class="faq-item">
         <summary>How does the Ledger feature work?</summary>
-        <p>When you tell the bot that you lent money to someone or paid for someone else (e.g., "Gave 1000 to Aman"), it adds that to your ledger as an amount owed to you. You can type <code>/ledger</code> anytime to see who owes you what. When they pay you back, just say "Aman paid me 1000 back".</p>
+        <p>When you tell the bot that you lent money to someone or paid for someone else (e.g., "Gave 1000 to Aman"), it adds that to your ledger as an amount owed to you. You can type <code>/owed</code> anytime to see who owes you what. When they pay you back, just say "Aman paid me 1000 back".</p>
       </details>
 
       <details class="faq-item">
