@@ -14,7 +14,7 @@
 | Darshan Satbhai | 2402106047 | Bot core, webhook, deployment | `bot/bot.py`, `bot/webhook.py`, `bot/db.py`, `bot/Procfile` |
 | Anant Bhavsar | 2402106004 | AI parser and testing | `bot/parser.py`, `bot/tests/test_parser.py` |
 | Saumya Bansal | 2402106001 | Dashboard and data access | `dashboard/src/app/d/[token]/page.tsx`, `dashboard/src/app/api/d/[token]/route.ts`, `dashboard/src/lib/supabaseServer.ts` |
-| Riya Koshti | 2402106013 | Landing site, docs, report and PPT | `dashboard/public/**`, `docs/**`, `Refrences_docs/**` |
+| Riya Koshti | 2402106013 | Landing site, docs, report and PPT | `dashboard/public/**`, `docs/**` |
 
 GitHub handles: Darshan — `darshansatbhai`. Baaki members apna handle
 `CONTRIBUTORS.md` me add karein.

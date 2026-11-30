@@ -70,3 +70,6 @@ Refrences_docs/_main.pdf
 # Built deliverables: report PDF and slide deck live only on disk, never in git.
 Refrences_docs/*.pdf
 Refrences_docs/*.pptx
+
+# College report/PPT build sources stay local (not in the repo).
+Refrences_docs/
