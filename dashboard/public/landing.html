@@ -1299,21 +1299,47 @@
       white-space: nowrap;
     }
 
-    .chart-pie {
-      width: 120px;
-      height: 120px;
-      border-radius: 50%;
-      background: conic-gradient(var(--accent) 0% 45%, #C9C3B8 45% 70%, #1F1C18 70% 100%);
-      margin: 0 auto 24px;
+    .report-box {
+      margin-top: auto;
+      background: var(--bg);
+      border: 1px solid var(--line);
+      border-radius: 12px;
+      padding: 16px 18px;
+      font: 400 12.5px/1.7 var(--mono);
+      color: var(--muted);
     }
 
-    .chart-legend {
+    .report-box b {
+      font-weight: 500;
+    }
+
+    .report-box .rb-title {
+      color: var(--fg);
+      font-weight: 500;
+      margin-bottom: 6px;
+    }
+
+    .report-box .rb-total {
       display: flex;
-      justify-content: center;
-      gap: 16px;
-      font-size: 12px;
-      color: var(--muted);
-      font-family: var(--mono);
+      justify-content: space-between;
+      gap: 12px;
+      color: var(--fg);
+      border-bottom: 1px solid var(--line);
+      padding-bottom: 8px;
+      margin-bottom: 8px;
+    }
+
+    .report-box .rb-label {
+      font-size: 11px;
+      letter-spacing: 0.04em;
+      text-transform: uppercase;
+      margin-bottom: 2px;
+    }
+
+    .report-box .rb-row {
+      display: flex;
+      justify-content: space-between;
+      gap: 12px;
     }
 
     /* From Uiverse.io by Galahhad */
@@ -1754,15 +1780,16 @@
             </div>
           </div>
           <div class="bento-card reveal">
-            <div class="label" style="margin-bottom: 8px;">Visual Reports</div>
-            <h3 class="text-reveal">Beautiful Analytics</h3>
-            <p>Type /report anytime to get categorized breakdowns.</p>
-            <div class="chart-pie" role="img" aria-label="Example pie chart: Food 45%, Travel 25%, Subscriptions 30%">
-            </div>
-            <div class="chart-legend">
-              <span><b style="color:var(--accent);">●</b> Food</span>
-              <span><b style="color:#C9C3B8;">●</b> Travel</span>
-              <span><b style="color:var(--fg);">●</b> Subs</span>
+            <div class="label" style="margin-bottom: 8px;">Monthly Report</div>
+            <h3 class="text-reveal">The month, in one reply</h3>
+            <p>Type /report for this month's total and your top categories.</p>
+            <div class="report-box" aria-hidden="true">
+              <div class="rb-title">📊 Monthly Summary</div>
+              <div class="rb-total"><span>Total Spent</span><b>₹4,250.00</b></div>
+              <div class="rb-label">Top Categories:</div>
+              <div class="rb-row"><span>Food</span><span>₹1,900.00</span></div>
+              <div class="rb-row"><span>Travel</span><span>₹820.00</span></div>
+              <div class="rb-row"><span>Subscriptions</span><span>₹310.00</span></div>
             </div>
           </div>
           <div class="bento-card bento-tall reveal">
