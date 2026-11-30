@@ -3,6 +3,7 @@ import uuid
 import sqlite3
 import logging
 import time
+from urllib.parse import urlparse
 from datetime import datetime
 from zoneinfo import ZoneInfo
 from supabase import create_client, Client
@@ -272,6 +273,10 @@ def supabase_reachable(force: bool = False) -> bool:
         ok = False
     _last_check.update(at=now, ok=ok)
     return ok
+
+def supabase_host() -> str:
+    """Project host the bot is configured to talk to (public, never the key)."""
+    return (urlparse(SUPABASE_URL).hostname or "not set") if SUPABASE_URL else "not set"
 
 def storage_status() -> str:
     if not supabase:

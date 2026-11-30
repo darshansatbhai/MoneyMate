@@ -4,7 +4,7 @@ from contextlib import asynccontextmanager
 from fastapi import FastAPI, Request, Response
 from telegram import Update
 from bot import get_application
-from db import storage_status
+from db import storage_status, supabase_host
 
 logging.basicConfig(format='%(asctime)s - %(name)s - %(levelname)s - %(message)s', level=logging.INFO)
 logger = logging.getLogger(__name__)
@@ -61,4 +61,4 @@ async def telegram_webhook(request: Request):
 
 @app.get("/health")
 async def health_check():
-    return {"status": "ok", "message": "MoneyMate Bot is running", "commit": os.getenv("RENDER_GIT_COMMIT", "local")[:7], "db": storage_status()}
+    return {"status": "ok", "message": "MoneyMate Bot is running", "commit": os.getenv("RENDER_GIT_COMMIT", "local")[:7], "db": storage_status(), "db_host": supabase_host()}
