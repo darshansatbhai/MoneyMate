@@ -1,3 +1,13 @@
+"""
+bot/parser.py — Text ko transaction me badalne wala AI layer.
+
+User ka message Gemini (2.5 Flash) ko jata hai aur wapas schema-validated
+ParsedTransaction aata hai: kitna (amount), kis type ka (expense/income/udhaar/
+settle), kaunsi category, kaunsa din aur note.
+Gemini fail ho jaye ya key na ho to hinglish_engine.py ka rule-based parser
+turant sambhal leta hai — bot kabhi band nahi hota.
+"""
+
 import os
 import re
 import json

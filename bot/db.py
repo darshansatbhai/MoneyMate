@@ -1,3 +1,15 @@
+"""
+bot/db.py — Database ka ek hi darwaza (poora project sirf yahin se DB chhoota hai).
+
+Do storage hain:
+1. Supabase (asli database) — SUPABASE_URL + SUPABASE_SERVICE_KEY se judta hai.
+2. SQLite fallback (bot/moneymate_local.db) — sirf emergency ke liye. Render par
+   ye file har deploy pe mit jati hai, isliye isko permanent storage na samjho.
+
+storage_status() / storage_warning() batate hain ki abhi kaunsa storage chal
+raha hai — /health aur bot ke replies isi se user ko warning dikhate hain.
+"""
+
 import os
 import uuid
 import sqlite3

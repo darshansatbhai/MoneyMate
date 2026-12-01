@@ -1,3 +1,15 @@
+"""
+bot/bot.py — Telegram bot ke saare handlers (bot ka dimaag yahin hai).
+
+Flow: message aata hai -> parser se samajh me aata hai -> db me save hota hai
+-> reply aur inline keyboard banti hai.
+Commands: /start, /menu, /report, /statement, /owed, /undo.
+
+Local pe `python bot.py` chalao to polling mode me chalta hai. Production me
+webhook.py isi file ka get_application() use karta hai, isliye dono jagah
+same handlers chalte hain.
+"""
+
 import os
 import io
 import re

@@ -1,3 +1,10 @@
+"""
+bot/scripts/get_token.py — Supabase se kisi user ka dashboard_token print karta hai.
+
+Dashboard ka link /d/<token> hota hai, aur token hi password hai. Testing ke
+waqt ye jaanne ke liye ki kaunsa link kholna hai, ye script chalao.
+"""
+
 import os
 from dotenv import load_dotenv
 from supabase import create_client

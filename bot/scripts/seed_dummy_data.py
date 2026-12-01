@@ -1,3 +1,11 @@
+"""
+bot/scripts/seed_dummy_data.py — Supabase me dummy transactions bharta hai (testing ke liye).
+
+Statement, dashboard aur /report ka look check karne ke liye sample data chahiye
+hota hai — ye script wahi banata hai. Asli user ka data mat chhedna; ye script
+testing wale project par hi chalana.
+"""
+
 import os
 import random
 from datetime import datetime, timedelta, timezone

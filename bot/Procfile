@@ -1,1 +1,3 @@
+# Procfile — Start command ka backup (Heroku/Render style).
+# Render ab Docker use karta hai, par ye line batati hai ki app kaise chalti hai.
 web: uvicorn webhook:app --host 0.0.0.0 --port $PORT

@@ -37,6 +37,7 @@ Everything in one place, so nobody has to hunt through folders.
 | Privacy | <https://moneymate-website.vercel.app/pages/Privacy.html> |
 | Terms | <https://moneymate-website.vercel.app/pages/Terms.html> |
 | Latest release | <https://github.com/darshansatbhai/MoneyMate/releases/tag/v1.0.0> |
+| Codebase map (kaunsi file kya karti hai) | [`PROJECT_MAP.md`](PROJECT_MAP.md) — Hinglish me file-by-file naksha |
 | Bot source | [`bot/`](bot/) — `bot.py`, `parser.py`, `db.py`, `statement_service.py`, `webhook.py` |
 | Website source | [`dashboard/`](dashboard/) — Next.js app + `public/` landing pages |
 | Project documents | [`docs/`](docs/) — PRD, SRS, architecture, use cases, schema, API, test plan |

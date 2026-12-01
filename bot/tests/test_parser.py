@@ -1,3 +1,11 @@
+"""
+bot/tests/test_parser.py — parser.py ke Hinglish cases (pytest).
+
+Har test ek asli chat line leta hai (chai 20, Rahul ko 500 diye) aur check karta
+hai ki amount, type aur category sahi nikle. Chalane ke liye:
+`cd bot && pytest tests -q`.
+"""
+
 import os
 import sys
 import pytest

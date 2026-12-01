@@ -1,3 +1,5 @@
+# bot/Dockerfile — Same image as root Dockerfile, bas build context bot/ hai
+# (sirf bot deploy karna ho to ye use hota hai). Render root Dockerfile chalata hai.
 # Official Microsoft Playwright image with Python and Chromium pre-installed
 FROM mcr.microsoft.com/playwright/python:v1.64.1-noble
 

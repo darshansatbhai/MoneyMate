@@ -1,3 +1,11 @@
+"""
+bot/tests/test_statement.py — Statement ke calculation tests (pytest).
+
+format_inr (rupee formatting), date range (week/month) aur HTML me numbers sahi
+bhar rahe hain ya nahi — yahi check hota hai. Chromium/Playwright is test me
+nahi chalta, isliye ye fast hai.
+"""
+
 import os
 import sys
 import pytest

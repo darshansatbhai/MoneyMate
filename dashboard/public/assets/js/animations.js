@@ -1,3 +1,9 @@
+/* ==========================================================================
+   animations.js — landing page par scroll karte hi heading/text reveal karta hai.
+   Koi library nahi: IntersectionObserver + CSS class "active". Sirf landing
+   page me load hota hai (dekho landing.html ka script tag).
+   ========================================================================== */
+
 document.addEventListener('DOMContentLoaded', () => {
   function splitTextNodesRecursive(element, startIndex) {
     const childNodes = Array.from(element.childNodes);

@@ -1,3 +1,11 @@
+"""
+bot/test_render_statement.py — Statement card ka manual visual test (pytest ka hissa nahi).
+
+Sample data se statement HTML banata hai aur Playwright se PNG render karke
+preview/ folder me save karta hai — ek entry wala card aur 30 entries + Hindi
+text wala bada card. Design check karne ke liye: `python test_render_statement.py`.
+"""
+
 import os
 import asyncio
 from datetime import datetime, timedelta

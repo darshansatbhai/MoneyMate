@@ -1,3 +1,6 @@
+# Dockerfile (root) — Render isi image se bot chalata hai.
+# Andar: Playwright + Python image, Devanagari fonts, bot/requirements.txt, phir
+# uvicorn se webhook:app. bot/Dockerfile bhi same hai, bas build context chhota hai.
 # Official Microsoft Playwright image with Python and Chromium pre-installed
 FROM mcr.microsoft.com/playwright/python:v1.64.1-noble
 

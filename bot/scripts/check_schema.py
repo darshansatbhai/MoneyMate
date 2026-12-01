@@ -1,3 +1,11 @@
+"""
+bot/scripts/check_schema.py — Ek baar chalne wali script: Supabase me `users` aur
+`transactions` tables maujood hain ya nahi, ye check karti hai.
+
+Naya Supabase project banate waqt sabse pehle yahi chalao taaki pata chale ki
+schema (tables + columns) sahi bana hai ya nahi.
+"""
+
 import os
 from dotenv import load_dotenv
 from supabase import create_client

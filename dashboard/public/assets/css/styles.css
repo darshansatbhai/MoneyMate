@@ -1,6 +1,9 @@
 /* ==========================================================================
-   Money Mate — shared styles (used by every page)
-   Page-specific styles live inline in each HTML file.
+   styles.css — saare pages ka common CSS (colors, buttons, navbar, footer).
+
+   Yahan ke tokens (:root variables) poori site ke colors/fonts control karte hain.
+   Ek page ka apna special style us HTML file ke <style> tag me hota hai —
+   isliye yahan dhoondhna nahi padta.
    ========================================================================== */
 
 :root {

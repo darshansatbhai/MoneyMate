@@ -1,5 +1,8 @@
 /* ==========================================================================
-   Money Mate — shared scripts (used by every page)
+   main.js — har page ke liye common JS (used by every page)
+
+   Kya hai isme: toasts, mobile menu, copy buttons, bot username aur chhote
+   UI helpers. Page-specific script us page ke andar hota hai.
    ========================================================================== */
 (function () {
   const BOT_USERNAME = '@HeyMoneyMate_bot';

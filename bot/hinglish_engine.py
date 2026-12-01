@@ -1,10 +1,12 @@
 """
-MoneyMate Hinglish Financial Parsing Engine
-===========================================
-A robust, deterministic natural language understanding engine for Indian conversational finance.
-Handles Hinglish slang, Hindi spoken numbers, split bills, debt nuances, quantity vs price,
-discounts, self-transfers, investments, domestic staff salaries, subscriptions, and multi-item batch messages
-without any external API dependency.
+bot/hinglish_engine.py — Rule-based Hinglish parser (AI ke bina).
+
+Kya karta hai: chai 20, Rahul ko 500 diye, 2 plate samosa 60 jaise messages ko
+regex + Hindi number words se transaction me todta hai. Split bill, discount,
+quantity vs price, udhaar aur multi-item messages bhi handle karta hai.
+
+Ye parser.py ka fallback hai — Gemini fail ho ya key na ho to bhi bot chalta
+rahe. Koi external API nahi use hota, isliye tests offline aur fast chalte hain.
 """
 
 import re

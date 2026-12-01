@@ -1,7 +1,9 @@
 import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
-  /* config options here */
+  // Rewrites: browser me "/" khulta hai to seedha public/landing.html serve hota
+  // hai, aur /pages/FAQ jaisi clean URLs .html file par jaati hain. Isliye
+  // landing site plain HTML hai aur Next sirf dashboard route chalata hai.
   cacheComponents: true,
   partialPrefetching: true,
   turbopack: {

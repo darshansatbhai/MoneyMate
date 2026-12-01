@@ -1,3 +1,11 @@
+"""
+bot/seed_demo_data.py — Local SQLite (bot/moneymate_local.db) me demo entries daalta hai.
+
+Sirf development ke liye: jab Supabase set nahi hota tab statement aur bot ke
+replies test karne ke liye kuch sample transactions chahiye hote hain.
+Chalane ka tarika: `cd bot && python seed_demo_data.py`.
+"""
+
 import os
 import sqlite3
 import uuid

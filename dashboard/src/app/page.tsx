@@ -1,3 +1,9 @@
+// dashboard/src/app/page.tsx — Next.js starter ka default page (template se aaya hai).
+//
+// Asli website ye nahi hai: next.config.ts ka rewrite "/" ko seedha
+// public/landing.html par bhej deta hai. Ye file sirf tab dikhegi jab koi
+// Next route seedhe hit kare. Isliye ismein design ka kaam nahi karna.
+
 import Image from "next/image";
 
 export default function Home() {

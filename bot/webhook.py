@@ -1,3 +1,15 @@
+"""
+bot/webhook.py — Production ka entry point. Render isi file ko chalata hai
+(Dockerfile ka CMD aur bot/Procfile dekho).
+
+Do routes hain:
+  POST /telegram — Telegram ka update aata hai (secret token check hota hai).
+  GET  /health   — deploy ka commit + database status (Supabase ya fallback).
+
+WEBHOOK_URL set na ho to bot khud polling mode me chal jata hai, isliye bina
+webhook ke bhi Render par kaam karta hai.
+"""
+
 import os
 import logging
 from contextlib import asynccontextmanager

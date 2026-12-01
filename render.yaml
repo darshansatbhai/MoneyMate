@@ -1,3 +1,6 @@
+# render.yaml — Render par bot ka blueprint (deploy settings ka source of truth).
+# Service: moneymate-bot (Docker), health check /health, region oregon, free plan.
+# Secrets yahan nahi likhte — sync:false ka matlab value Render dashboard me daalni hai.
 services:
   - type: web
     name: moneymate-bot

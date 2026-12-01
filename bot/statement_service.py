@@ -1,3 +1,11 @@
+"""
+bot/statement_service.py — /statement ka image banane wala hissa.
+
+Flow: DB se data -> moneymate_statement_template.html me bharta hai ->
+Playwright (headless Chromium) us HTML ka screenshot leta hai -> Telegram ko
+PNG jata hai. Yahan koi AI nahi hai, sab calculation deterministic hai.
+"""
+
 import os
 import re
 import html

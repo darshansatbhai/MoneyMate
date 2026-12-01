@@ -1,3 +1,6 @@
+# bot/requirements.txt — Backend ki Python dependencies.
+# Telegram (python-telegram-bot), FastAPI + uvicorn (webhook), Supabase, Gemini
+# (google-genai), Playwright (statement image) aur pydantic (schema validation).
 python-telegram-bot>=21.11
 python-dotenv>=1.0.1
 pydantic>=2.8.2

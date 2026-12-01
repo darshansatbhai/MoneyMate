@@ -1,7 +1,9 @@
 """
-Tests for MoneyMate Hinglish Financial Engine
-============================================
-Comprehensive test suite validating deterministic NLP for Indian conversational finance.
+bot/tests/test_hinglish_engine.py — Hinglish engine ke tests (pytest).
+
+Rule-based parser (hinglish_engine.py) ke edge cases: Hindi numbers, split bill,
+discount, udhaar, multi-item messages. Ye AI ke bina chalte hain, isliye na
+internet chahiye na GEMINI_API_KEY.
 """
 
 import os
