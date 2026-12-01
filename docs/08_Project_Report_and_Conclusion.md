@@ -6,7 +6,7 @@ Money Mate successfully demonstrates how conversational AI can eliminate the fri
 ## 2. Achievements
 - **Seamless Onboarding:** The friction to start tracking expenses is reduced to near zero. A user only needs to send a single message to the bot to create an account and log their first expense simultaneously.
 - **Robust Multi-lingual Parsing:** Through prompt engineering and LLM integrations, the bot reliably parses complex Hinglish sentences that traditional regex-based bots fail to understand.
-- **High-Performance Landing Page:** The project's marketing and documentation site was built entirely with vanilla HTML, CSS, and JS. It achieves perfect Lighthouse scores while implementing dynamic, interactive demonstrations of the bot's capabilities.
+- **Light Landing Page:** the marketing and documentation site is plain HTML, CSS and JS with no framework payload, so it stays light on a phone and needs no build step of its own.
 
 ## 3. Technical Challenges Overcome
 - **State Management without Sessions:** Designing a stateless architecture where the LLM parses the exact intent in a single shot rather than relying on multi-turn conversations.

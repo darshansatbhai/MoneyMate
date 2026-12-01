@@ -3,7 +3,7 @@
 ## 1. Telegram Bot API
 The primary interface for user interaction.
 - **Endpoint:** `api.telegram.org/bot<TOKEN>/setWebhook`
-- **Webhook Implementation:** The backend exposes a `/webhook` POST route.
+- **Webhook Implementation:** The backend exposes a `/telegram` POST route (plus `GET /health` for status).
 - **Message Types Handled:** `message.text` only. The handler registers `filters.TEXT & ~filters.COMMAND`, so voice notes, photos and documents are ignored.
 
 ## 2. LLM Integration (Intent Extraction)

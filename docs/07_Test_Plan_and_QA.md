@@ -1,21 +1,54 @@
 # Test Plan and QA
 
 ## 1. Testing Strategy
-Given the conversational nature of Money Mate, testing primarily focuses on NLP parsing accuracy and webhook reliability.
+MoneyMate has two parts that can fail silently: the AI parser (wrong intent or
+amount) and the webhook to database path (an entry can be lost). Testing therefore
+targets those two first; the landing page and dashboard are checked last.
 
-## 2. Unit Testing
-- **NLP Parsing Engine:** Feed 100+ sample sentences in mixed languages to the parsing function to ensure it outputs correct JSON.
-  - *Example Case 1:* "Chai 20 rupaye" -> Expected: `expense`, `20`, `Food & Drinks`.
-  - *Example Case 2:* "Kal rahul ne 500 diye" -> Expected: `settlement`, `500`, `Rahul`.
-- **Database Schema Constraints:** Verify that negative amounts are rejected, and missing user IDs throw Foreign Key errors.
+## 2. Automated unit tests
 
-## 3. Integration Testing
-- **End-to-End Webhook:** Mock a Telegram POST payload and send it to the local `/webhook` endpoint. Verify that the server responds with HTTP 200 and a database entry is created.
-- **Voice Pipeline:** Upload a sample `.ogg` file mimicking Telegram's format and verify that STT -> LLM -> DB pipeline functions without timeouts.
+`bot/tests/` holds 33 cases in three files (`test_parser.py`, `test_hinglish_engine.py`, `test_statement.py`) and runs with `pytest`. Last run: 33 passed.
 
-## 4. User Acceptance Testing (UAT)
-- Beta users will interact with the bot in a staging environment.
-- Feedback on the bot's tone, accuracy, and response times will be collected.
+- all six intents: `expense`, `income`, `lent`, `borrowed`, `settle_paid`,
+  `settle_received`
+- categories: Food, Travel, Bills, Shopping, Health, Entertainment
+- two entries in one message: "1st ko 100 ka petrol, 2nd ko 200 ki coffee"
+- relative dates: "kal", "parso"
+- a clarification case where the amount is missing
 
-## 5. Performance and Load Testing
-- Simulate 1,000 concurrent webhook requests using Apache JMeter to ensure the FastAPI server and database connection pool can handle traffic spikes without crashing.
+Example cases:
+
+- "chai 20" -> `expense`, 20, Food
+- "kal rahul ko 500 diye" -> `lent`, 500, person = Rahul
+
+Before a row is written, the model's JSON is validated by the Pydantic
+`ParsedTransaction` schema. A missing amount or person sets
+`needs_clarification = true`, so the bot asks a question instead of saving a bad
+row.
+
+## 3. Webhook and database checks (manual)
+
+- `POST /telegram` with a mocked Telegram update -> HTTP 200 and one new row in
+  `transactions`.
+- Wrong `X-Telegram-Bot-Api-Secret-Token` header -> HTTP 403 and no row.
+- `GET /health` returns `status`, the deployed `commit` and the `db` the process
+  is actually talking to, which is how the wrong Supabase project was found.
+- Supabase unreachable -> the bot says the entry could not be saved instead of
+  quietly dropping it (fixed in commit `0c7a258`).
+- Telegram retrying an update creates a second row: duplicate protection by
+  `update_id` is not implemented yet and is listed as pending work.
+
+## 4. User acceptance testing
+
+The deployed bot is used with the team's own Telegram accounts and a few
+classmates: the same message twice, a Hinglish message, an Udhaar message, then
+`/report`, `/owed` and the inline "Undo" button. Notes on tone and accuracy are
+collected after each round and go into the next parser prompt change.
+
+## 5. What was deliberately not tested
+
+- **Load testing.** No JMeter or concurrency run was done. The bot runs as a
+  single Render instance and the Gemini free tier has a per-minute quota, so
+  those numbers were never measured and are not claimed anywhere.
+- **Voice notes.** The bot accepts text messages only (`filters.TEXT`); voice
+  input is listed as future work in the report.

@@ -5,7 +5,7 @@ This document specifies the software requirements for **Money Mate**, a Telegram
 
 ## 2. Functional Requirements
 **FR-1: Expense Logging**
-- The system shall parse incoming text and voice messages to identify expense amounts, categories, and descriptions.
+- The system shall parse incoming text messages to identify expense amounts, categories, and descriptions.
 - The system must support categories like Food, Transport, Bills, Shopping, and Entertainment.
 
 **FR-2: IOU & Settlement Tracking**

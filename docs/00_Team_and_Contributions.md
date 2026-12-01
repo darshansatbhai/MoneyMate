@@ -25,7 +25,7 @@ GitHub handles: Darshan — `darshansatbhai`. Baaki members apna handle
 
 **Darshan Satbhai — bot core**
 - Telegram handlers: `/start`, `/report`, `/owed`, `/undo`, `/menu` aur normal text messages (voice/image input support nahi hai).
-- FastAPI webhook `POST /telegram`, secret header check, aur Telegram ke retry par duplicate entry na bane (update idempotency).
+- FastAPI webhook `POST /telegram`, secret header check (`X-Telegram-Bot-Api-Secret-Token`), aur Supabase down ho to entry chup-chaap na khoye - storage status `/health` par dikhta hai.
 - Supabase me user create/lookup, `dashboard_token` generate karna, aur Render par deploy.
 - Bot replies ka wording aur inline "Undo" button.
 
@@ -33,7 +33,7 @@ GitHub handles: Darshan — `darshansatbhai`. Baaki members apna handle
 - Gemini ke liye system instruction likhna: 6 intents (expense, income, lent, borrowed, settle_paid, settle_received) aur category list.
 - Pydantic schema (`ParsedTransaction`, `ParsedTransactionList`) se JSON validate karna, taaki galat output database me na jaye.
 - Hinglish edge cases: "kal", "parso", "wapis diye", "se liye" jaise phrases ko resolve karna.
-- 16 parser test cases likhna (Food, Travel, Bills, Shopping, Health, Entertainment, udhaar, settlement, multiple entries, clarification).
+- 33 test cases likhna — parser, Hinglish engine aur statement renderer (Food, Travel, Bills, Shopping, Health, Entertainment, udhaar, settlement, multiple entries, clarification).
 
 **Saumya Bansal — dashboard**
 - `/d/<token>` page: summary cards, category chart (Recharts), transaction history.
@@ -90,5 +90,5 @@ Har Saturday 30 minute ka sync: kya hua, kya atka, agle hafte kya. Decision wahi
 
 - `git log` me har module ke commits (bot, parser, dashboard, docs) alag-alag dikhte hain.
 - `CONTRIBUTORS.md` — naam, roll number, module, GitHub handle.
-- `bot/tests/test_parser.py` — 16 test cases, `pytest` se chalte hain.
+- `bot/tests/` — 33 test cases (`test_parser.py`, `test_hinglish_engine.py`, `test_statement.py`), `pytest` se chalte hain (last run: 33 passed).
 - Report aur PPT me yahi module split dikhaya gaya hai, taaki evaluator ko poochne par ek hi jawab mile.

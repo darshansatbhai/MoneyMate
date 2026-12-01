@@ -236,7 +236,7 @@ Documented in `bot/.env.example`. Real values are never committed.
 
 ## Team
 
-**College project** — B.Tech 3rd Year, Department of Computer Science and
+**College project** — IMSC (CA & IT), Department of Computer Science and
 Applications (SCSA), Shreyarth University, Ahmedabad (2026–2027).
 
 | Name | Enrollment No. | Module |

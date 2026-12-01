@@ -1,6 +1,6 @@
 # Contributors
 
-MoneyMate — B.Tech academic project, Department of Computer Science and
+MoneyMate — IMSC (CA & IT) academic project, Department of Computer Science and
 Applications (SCSA), Shreyarth University, Ahmedabad (2026–2027).
 
 | Name | Enrollment No. | Module | GitHub |
