@@ -233,3 +233,80 @@ def test_relative_date_resolution():
     assert res["date"] is not None
     dt = datetime.fromisoformat(res["date"])
     assert (ref_time.date() - dt.date()).days == 2
+
+def test_explicit_date_vs_amount():
+    # Bug #1: "30 november" ka 30 amount nahi, date hai. Amount 2565 / 1130 hona chahiye.
+    ref = datetime(2026, 12, 1, 19, 23, tzinfo=KOLKATA_TZ)
+    res = parse_hinglish_message(
+        "30 november Ko 2565 Bill hua Papa louise me.. and 29 november ko 1130 bill hua BaghOne Restourant Me !",
+        current_time_str=ref.isoformat(),
+    )
+    assert len(res) == 2
+    assert res[0]["amount"] == 2565
+    assert res[1]["amount"] == 1130
+    assert datetime.fromisoformat(res[0]["date"]).date() == datetime(2026, 11, 30).date()
+    assert datetime.fromisoformat(res[1]["date"]).date() == datetime(2026, 11, 29).date()
+
+def test_explicit_date_month_first():
+    ref = datetime(2026, 12, 1, 10, 0, tzinfo=KOLKATA_TZ)
+    res = parse_hinglish_message("november 30 ko 2565 bill", current_time_str=ref.isoformat())[0]
+    assert res["amount"] == 2565
+    assert datetime.fromisoformat(res["date"]).date() == datetime(2026, 11, 30).date()
+
+def test_ordinal_day_date():
+    ref = datetime(2026, 10, 15, 12, 0, tzinfo=KOLKATA_TZ)
+    res = parse_hinglish_message("1st ko 100 petrol, 2nd ko 200 coffee", current_time_str=ref.isoformat())
+    assert len(res) == 2
+    assert res[0]["amount"] == 100
+    assert datetime.fromisoformat(res[0]["date"]).date() == datetime(2026, 10, 1).date()
+    assert res[1]["amount"] == 200
+    assert datetime.fromisoformat(res[1]["date"]).date() == datetime(2026, 10, 2).date()
+
+def test_explicit_date_with_trailing_year():
+    # "30 november 2025" -> saal bhi date ka hissa hai, amount nahi.
+    ref = datetime(2026, 12, 2, 10, 0, tzinfo=KOLKATA_TZ)
+    res = parse_hinglish_message("30 november 2025 ko 2565 bill", current_time_str=ref.isoformat())[0]
+    assert res["amount"] == 2565
+    assert datetime.fromisoformat(res["date"]).date() == datetime(2025, 11, 30).date()
+
+def test_numeric_date_not_amount():
+    ref = datetime(2026, 12, 2, 10, 0, tzinfo=KOLKATA_TZ)
+
+    res = parse_hinglish_message("30/11 ko 2565 bill", current_time_str=ref.isoformat())[0]
+    assert res["amount"] == 2565
+    assert datetime.fromisoformat(res["date"]).date() == datetime(2026, 11, 30).date()
+
+    res = parse_hinglish_message("30-11-2025 ko 1130 bill", current_time_str=ref.isoformat())[0]
+    assert res["amount"] == 1130
+    assert datetime.fromisoformat(res["date"]).date() == datetime(2025, 11, 30).date()
+
+    res = parse_hinglish_message("2025-11-29 ko 1130 bill", current_time_str=ref.isoformat())[0]
+    assert res["amount"] == 1130
+    assert datetime.fromisoformat(res["date"]).date() == datetime(2025, 11, 29).date()
+
+def test_month_date_does_not_swallow_large_amount():
+    # 2565 valid saal nahi hai, isliye wo amount hi rahega.
+    ref = datetime(2026, 12, 2, 10, 0, tzinfo=KOLKATA_TZ)
+    res = parse_hinglish_message("30 november 2565 bill", current_time_str=ref.isoformat())[0]
+    assert res["amount"] == 2565
+    assert datetime.fromisoformat(res["date"]).date() == datetime(2026, 11, 30).date()
+
+def test_two_digit_year_uses_correct_century():
+    # "'99" 2099 nahi, 1999 hona chahiye.
+    ref = datetime(2026, 12, 2, 10, 0, tzinfo=KOLKATA_TZ)
+    res = parse_hinglish_message("30/11/99 ko 1130 bill", current_time_str=ref.isoformat())[0]
+    assert res["amount"] == 1130
+    assert datetime.fromisoformat(res["date"]).date() == datetime(1999, 11, 30).date()
+
+    # Recent saal 2000s me hi rahe: "30/11/25" -> 2025.
+    res = parse_hinglish_message("30/11/25 ko 1130 bill", current_time_str=ref.isoformat())[0]
+    assert res["amount"] == 1130
+    assert datetime.fromisoformat(res["date"]).date() == datetime(2025, 11, 30).date()
+
+def test_explicit_date_with_comma_year():
+    # "november 30, 2025" comma ki wajah se do transactions me na toote.
+    ref = datetime(2026, 12, 2, 10, 0, tzinfo=KOLKATA_TZ)
+    res = parse_hinglish_message("november 30, 2025 ko 500 bill", current_time_str=ref.isoformat())
+    assert len(res) == 1
+    assert res[0]["amount"] == 500
+    assert datetime.fromisoformat(res[0]["date"]).date() == datetime(2025, 11, 30).date()

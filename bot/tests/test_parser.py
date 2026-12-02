@@ -9,9 +9,13 @@ hai ki amount, type aur category sahi nikle. Chalane ke liye:
 import os
 import sys
 import pytest
+from datetime import datetime
+from zoneinfo import ZoneInfo
 
 sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), "..")))
 from parser import parse_expense_text, ParsedTransaction
+
+KOLKATA_TZ = ZoneInfo("Asia/Kolkata")
 
 def parse_single(text: str) -> ParsedTransaction:
     res = parse_expense_text(text)
@@ -104,3 +108,28 @@ def test_complex():
     res = parse_single("got 500 from mom")
     assert res.intent in ["income", "borrowed"]
     assert res.amount == 500
+def test_gemini_date_number_is_not_saved_as_amount(monkeypatch):
+    """Gemini galti se "30 november" ka 30 amount bana de, tab bhi 2565 hi save ho."""
+    import parser as parser_module
+
+    class FakeResponse:
+        text = (
+            '{"transactions": [{"intent": "expense", "amount": 30, "category": "Bills",'
+            ' "note": "Papa louise bill", "date": null, "needs_clarification": false}]}'
+        )
+
+    class FakeModels:
+        def generate_content(self, **kwargs):
+            return FakeResponse()
+
+    class FakeClient:
+        models = FakeModels()
+
+    monkeypatch.setattr(parser_module, "client", FakeClient())
+
+    ref = datetime(2026, 12, 1, 19, 23, tzinfo=KOLKATA_TZ).isoformat()
+    txs = parse_expense_text("30 november ko 2565 bill hua Papa louise me", ref)
+    assert len(txs) == 1
+    assert txs[0].amount == 2565
+    assert txs[0].date is not None
+    assert datetime.fromisoformat(txs[0].date).date() == datetime(2026, 11, 30).date()

@@ -45,6 +45,8 @@ Respond strictly in JSON matching the schema, returning a list of transactions. 
 
 Categories: Food, Travel, Bills, Shopping, Health, Entertainment, Other
 
+DATE vs AMOUNT RULE (very important): A day number that comes with a month name or an ordinal ("30 november", "29 nov ko", "1st ko") is a DATE, never the amount. Never turn "30 november" into ₹30. The real amount is the other, usually larger number in the same sentence. Put the correct date in "date" and keep the amount field for the bill value only.
+
 - "Rahul ko 1000 diye" -> lent
 - "Mujhe Rahul ko 1000 dena hai jo baki hai" / "Rahul ko 1000 dena hai" -> borrowed (User owes Rahul)
 - "Rahul se 1000 lena hai jo baki hai" / "Rahul se 1000 lena hai" -> lent (Rahul owes user)
@@ -73,6 +75,11 @@ Examples:
    ]}
 6. "dinner ka bill diya"
    {"transactions": [{"intent": "expense", "amount": 0, "category": "Food", "note": "dinner", "needs_clarification": true, "question": "Kitne ka bill tha?", "date": null}]}
+7. "30 november ko 2565 bill hua Papa louise me, and 29 november ko 1130 bill hua BaghOne Restaurant me" (Context: 2024-12-01)
+   {"transactions": [
+     {"intent": "expense", "amount": 2565, "category": "Bills", "note": "Papa louise bill", "needs_clarification": false, "date": "2024-11-30T12:00:00"},
+     {"intent": "expense", "amount": 1130, "category": "Food", "note": "BaghOne Restaurant bill", "needs_clarification": false, "date": "2024-11-29T12:00:00"}
+   ]}
 """
 
 CATEGORY_KEYWORDS = {
@@ -91,12 +98,38 @@ def guess_category(text: str) -> str:
             return cat
     return "Other"
 
-from hinglish_engine import parse_hinglish_message
+from hinglish_engine import parse_hinglish_message, explicit_date_numbers
 
 def fallback_regex_parser(text: str, current_time_str: str = "") -> list[ParsedTransaction]:
     """Deterministic, resilient parser powered by the dedicated HinglishEngine."""
     raw_list = parse_hinglish_message(text, current_time_str)
     return [ParsedTransaction(**item) for item in raw_list]
+
+
+def _guard_date_amounts(text: str, txs: list[ParsedTransaction], current_time_str: str) -> list[ParsedTransaction]:
+    """Gemini kabhi date ke number ko amount bana deta hai — aise case me rule-based parser jeetta hai."""
+    date_numbers = explicit_date_numbers(text)
+    if not date_numbers:
+        return txs
+
+    def is_date_amount(tx: ParsedTransaction) -> bool:
+        try:
+            return float(tx.amount).is_integer() and int(tx.amount) in date_numbers
+        except (TypeError, ValueError):
+            return False
+
+    if not any(is_date_amount(tx) for tx in txs):
+        return txs
+
+    logger.warning(
+        "Gemini ne date ka number amount banaya (%s) — rule-based parser use ho raha hai.",
+        [tx.amount for tx in txs],
+    )
+    fallback_txs = fallback_regex_parser(text, current_time_str)
+    if fallback_txs:
+        return fallback_txs
+    # Fallback bhi kuch na de to date-wali entry save hi na karo.
+    return [tx for tx in txs if not is_date_amount(tx)]
 
 
 def parse_expense_text(text: str, current_time_str: str = "") -> list[ParsedTransaction]:
@@ -118,7 +151,7 @@ def parse_expense_text(text: str, current_time_str: str = "") -> list[ParsedTran
             parsed_json = json.loads(response.text)
             txs = [ParsedTransaction(**t) for t in parsed_json.get("transactions", [])]
             if txs:
-                return txs
+                return _guard_date_amounts(text, txs, current_time_str)
         except Exception as e:
             logger.warning(f"Gemini API request failed ({e}). Seamlessly engaging smart Hinglish fallback engine...")
 

@@ -58,3 +58,24 @@ def test_build_statement_html():
     assert "Dinner" in html
     assert "Rahul se lena baaki hai" in html
     assert "₹500 pending" in html
+
+def test_prev_month_range_includes_parsed_date(monkeypatch):
+    # Bug #5: 1 Dec par parse hua 30 Nov entry previous-month window me aana chahiye,
+    # current month me nahi.
+    import statement_service
+    from hinglish_engine import parse_hinglish_message
+
+    fixed = datetime(2026, 12, 1, 19, 23, tzinfo=KOLKATA_TZ)
+    monkeypatch.setattr(statement_service, "get_now_ist", lambda: fixed)
+
+    start, end, label = statement_service.get_statement_date_range("prev_month")
+    assert start.startswith("2026-11-01")
+    assert end.startswith("2026-11-30")
+    assert label == "November 2026"
+
+    tx_date = parse_hinglish_message("30 november ko 2565 bill", fixed.isoformat())[0]["date"]
+    dt = datetime.fromisoformat(tx_date)
+    assert datetime.fromisoformat(start) <= dt <= datetime.fromisoformat(end)
+
+    c_start, c_end, _ = statement_service.get_statement_date_range("month")
+    assert not (datetime.fromisoformat(c_start) <= dt <= datetime.fromisoformat(c_end))

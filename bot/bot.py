@@ -11,6 +11,7 @@ same handlers chalte hain.
 """
 
 import os
+import html
 import io
 import re
 import logging
@@ -79,10 +80,14 @@ def get_main_menu_keyboard():
     return InlineKeyboardMarkup(keyboard)
 
 def get_post_action_keyboard():
+    # Teen lambe buttons ek hi row me Telegram me cut ho rahe the ("Monthly Repo...").
+    # Isliye chhote labels + do rows.
     keyboard = [
         [
-            InlineKeyboardButton("Undo", callback_data="undo"),
-            InlineKeyboardButton("Monthly Report", callback_data="report"),
+            InlineKeyboardButton("↩️ Undo", callback_data="undo"),
+            InlineKeyboardButton("📊 Report", callback_data="report")
+        ],
+        [
             InlineKeyboardButton("📜 Statement", callback_data="stmt_range_week")
         ]
     ]
@@ -136,14 +141,14 @@ async def button_handler(update: Update, context: ContextTypes.DEFAULT_TYPE) -> 
         context.user_data['action'] = 'split'
         return WAITING_FOR_INPUT
     elif data == "who_owes":
-        await query.edit_message_text(await calculate_owed(user.id))
+        await query.edit_message_text(await calculate_owed(user.id), parse_mode="HTML")
         return ConversationHandler.END
     elif data == "report":
         await send_report(query.message, user.id, user.full_name)
         return ConversationHandler.END
     elif data == "undo":
         msg = await perform_undo(user.id)
-        await query.edit_message_text(msg)
+        await query.edit_message_text(msg, parse_mode="HTML")
         return ConversationHandler.END
     elif data == "stmt_menu":
         await query.message.reply_text("Select statement range:", reply_markup=get_statement_range_keyboard())
@@ -190,10 +195,12 @@ async def calculate_owed(telegram_id: int) -> str:
     lines = []
     for person, bal in balances.items():
         if abs(bal) > 0.01:
+            # parse_mode HTML me &, <, > escape nahi hua to Telegram message reject karta hai.
+            safe_person = html.escape(person)
             if bal > 0:
-                lines.append(f"• <b>{person}</b> owes you ₹{bal:.2f}")
+                lines.append(f"• <b>{safe_person}</b> owes you ₹{bal:.2f}")
             else:
-                lines.append(f"• You owe <b>{person}</b> ₹{abs(bal):.2f}")
+                lines.append(f"• You owe <b>{safe_person}</b> ₹{abs(bal):.2f}")
                 
     if not lines:
         return "You are all settled up! 🎉"
@@ -215,7 +222,7 @@ async def perform_undo(telegram_id: int) -> str:
     amt = deleted_tx.get('amount', 0)
     cat = deleted_tx.get('category', 'Transaction')
     desc = deleted_tx.get('description', '')
-    desc_str = f" ({desc})" if desc else ""
+    desc_str = f" ({html.escape(str(desc))})" if desc else ""
     return f"🗑️ <b>Undone:</b> ₹{amt:.2f} · {cat}{desc_str}"
 
 async def undo_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
@@ -387,7 +394,8 @@ async def handle_text(update: Update, context: ContextTypes.DEFAULT_TYPE) -> int
                 "• <code>100 petrol</code>\n"
                 "• <code>1500 shoes</code>\n"
                 "• <code>Rahul ko 500 diye</code>\n"
-                "• <code>20 ki chai</code>"
+                "• <code>20 ki chai</code>",
+                parse_mode="HTML"
             )
             return ConversationHandler.END
             
@@ -440,7 +448,7 @@ async def handle_text(update: Update, context: ContextTypes.DEFAULT_TYPE) -> int
                     person_str = f" ({parsed.person})" if parsed.person else ""
                     label = f"{parsed.category}{note_str}{person_str}"
 
-                replies.append(f"{emoji} ₹{parsed.amount:g} · {label} saved - {dt_str}")
+                replies.append(f"{emoji} ₹{parsed.amount:g} · {label} · 🕒 {dt_str}")
 
             
             reply_text = "\n".join(replies)
@@ -456,9 +464,28 @@ async def handle_text(update: Update, context: ContextTypes.DEFAULT_TYPE) -> int
         
     except Exception as e:
         logger.error(f"Error parsing: {e}")
-        await wait_msg.edit_text("❌ Is message ko record karne me problem aayi. Please format check karein, e.g. <code>100 petrol</code> ya <code>Rahul ko 500</code>.")
+        await wait_msg.edit_text("❌ Is message ko record karne me problem aayi. Please format check karein, e.g. <code>100 petrol</code> ya <code>Rahul ko 500</code>.", parse_mode="HTML")
         
     return ConversationHandler.END
+
+async def help_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    await update.message.reply_html(
+        "🆘 <b>MoneyMate Help</b>\n\n"
+        "Bas apna kharcha normal message me likhein:\n"
+        "• <code>100 ka petrol</code>\n"
+        "• <code>20 ki chai</code>\n"
+        "• <code>Rahul ko 500 diye</code>\n"
+        "• <code>30 november ko 2565 bill</code>\n\n"
+        "<b>Commands:</b>\n"
+        "/start — account + main menu\n"
+        "/menu — buttons wala menu\n"
+        "/owed — pending udhaar\n"
+        "/report — is mahine ka summary\n"
+        "/statement — statement card\n"
+        "/hisab — poori history\n"
+        "/undo — last entry hatao\n"
+        "/help — ye madad"
+    )
 
 def get_application():
     token = os.getenv("TELEGRAM_BOT_TOKEN")
@@ -472,6 +499,7 @@ def get_application():
         entry_points=[
             CommandHandler("start", start),
             CommandHandler("menu", menu),
+            CommandHandler("help", help_command),
             CommandHandler("owed", owed_command),
             CommandHandler("undo", undo_command),
             CommandHandler("report", report_command),
@@ -488,6 +516,7 @@ def get_application():
         fallbacks=[
             CommandHandler("start", start),
             CommandHandler("menu", menu),
+            CommandHandler("help", help_command),
             CommandHandler("owed", owed_command),
             CommandHandler("undo", undo_command),
             CommandHandler("report", report_command),

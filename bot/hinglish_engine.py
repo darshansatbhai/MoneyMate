@@ -207,26 +207,172 @@ def normalize_hinglish_text(text: str) -> str:
     return res
 
 
+MONTH_NAME_TO_NUMBER: Dict[str, int] = {
+    "jan": 1, "feb": 2, "mar": 3, "apr": 4, "may": 5, "jun": 6,
+    "jul": 7, "aug": 8, "sep": 9, "oct": 10, "nov": 11, "dec": 12,
+}
+
+MONTH_PATTERN = r"(?:jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|jun(?:e)?|jul(?:y)?|aug(?:ust)?|sep(?:t(?:ember)?)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)"
+
+# "30 november 2025", "november 30", "29 nov". Year sirf 19xx/20xx ko hi maano —
+# warna "30 november 2565" me 2565 amount hai, year nahi.
+MONTH_DATE_RE = re.compile(
+    r"\b(?:"
+    r"(?P<d1>\d{1,2})(?:st|nd|rd|th)?\s+(?P<m1>" + MONTH_PATTERN + r")"
+    r"|(?P<m2>" + MONTH_PATTERN + r")\s+(?P<d2>\d{1,2})(?:st|nd|rd|th)?"
+    r")"
+    r"(?:\s*,?\s*(?P<y>(?:19|20)\d{2}))?\b",
+    re.IGNORECASE,
+)
+
+# "30/11", "30-11-2025", "2025-11-30"
+NUMERIC_DATE_RE = re.compile(
+    r"\b(?:"
+    r"(?P<iy>\d{4})[/\-](?P<im>\d{1,2})[/\-](?P<id>\d{1,2})"
+    r"|(?P<d>\d{1,2})[/\-](?P<m>\d{1,2})(?:[/\-](?P<y>(?:19|20)\d{2}|\d{2}))?"
+    r")\b"
+)
+
+# "1/2 kg" date nahi, quantity hai — aise numeric token ko date mat samjho.
+_QTY_UNIT_AFTER_RE = re.compile(
+    r"^\s*(?:kg|kilo|gram|gm|g|litre|ltr|l|ml|plate|cup|piece|pc|packet|pkt|bottle|dozen|hour|hours|ghanta|ghante)\b",
+    re.IGNORECASE,
+)
+
+
+def _expand_two_digit_year(yy: int) -> int:
+    """'99' -> 1999, '25' -> 2025. 70 se bada = pichhli century, warna current century."""
+    return 1900 + yy if yy >= 70 else 2000 + yy
+
+
+def _resolve_explicit_date(day: int, month: int, now: datetime, year: Optional[int] = None) -> Optional[datetime]:
+    """Day/month(/year) ko valid datetime me badlo. Year na ho to sabse kareebi past date."""
+    if year is not None:
+        # User ne saal khud bataya hai, use hi maano (future ho to bhi).
+        try:
+            return now.replace(year=year, month=month, day=day)
+        except ValueError:
+            return None
+    try:
+        candidate = now.replace(month=month, day=day)
+    except ValueError:
+        return None
+    if candidate.date() > now.date():
+        # Future date ka matlab pichhla saal (expense past me hi hota hai).
+        try:
+            candidate = candidate.replace(year=now.year - 1)
+        except ValueError:
+            return None
+    return candidate
+
+
 def extract_date_context(text: str, base_dt: Optional[datetime] = None) -> Tuple[str, Optional[str]]:
-    """Detect relative days (kal, parso, yesterday, aaj) and compute ISO timestamp."""
+    """Explicit (30 November 2025 / 30-11) aur relative (kal, parso) dates -> ISO timestamp."""
     now = base_dt or datetime.now(KOLKATA_TZ)
     clean_text = text
     dt_result = None
 
-    # Parso (2 days ago)
-    if re.search(r'\b(parso|day before yesterday)\b', text, re.IGNORECASE):
-        dt_result = (now - timedelta(days=2)).isoformat()
-        clean_text = re.sub(r'\b(parso|day before yesterday)\b', '', clean_text, flags=re.IGNORECASE)
-    # Kal / Yesterday (1 day ago)
-    elif re.search(r'\b(kal|yesterday)\b', text, re.IGNORECASE):
-        dt_result = (now - timedelta(days=1)).isoformat()
-        clean_text = re.sub(r'\b(kal|yesterday)\b', '', clean_text, flags=re.IGNORECASE)
-    # Aaj / Today
-    elif re.search(r'\b(aaj|today)\b', text, re.IGNORECASE):
-        dt_result = now.isoformat()
-        clean_text = re.sub(r'\b(aaj|today)\b', '', clean_text, flags=re.IGNORECASE)
+    # 1. Month-name date: "30 november", "29 nov ko", "november 30 2025"
+    m_date = MONTH_DATE_RE.search(text)
+    if m_date:
+        if m_date.group("d1"):
+            day = int(m_date.group("d1"))
+            month = MONTH_NAME_TO_NUMBER.get(m_date.group("m1").lower()[:3])
+        else:
+            day = int(m_date.group("d2"))
+            month = MONTH_NAME_TO_NUMBER.get(m_date.group("m2").lower()[:3])
+        year = int(m_date.group("y")) if m_date.group("y") else None
+        if day and month:
+            resolved = _resolve_explicit_date(day, month, now, year)
+            if resolved:
+                dt_result = resolved.isoformat()
+                clean_text = text[:m_date.start()] + " " + text[m_date.end():]
+
+    # 2. Numeric date: "30/11", "30-11-2025", "2025-11-30"
+    if dt_result is None:
+        m_num = NUMERIC_DATE_RE.search(text)
+        if m_num:
+            if m_num.group("iy"):
+                year = int(m_num.group("iy"))
+                month = int(m_num.group("im"))
+                day = int(m_num.group("id"))
+            else:
+                day = int(m_num.group("d"))
+                month = int(m_num.group("m"))
+                ys = m_num.group("y")
+                year = (_expand_two_digit_year(int(ys)) if len(ys) == 2 else int(ys)) if ys else None
+            follows_unit = bool(_QTY_UNIT_AFTER_RE.match(text[m_num.end():m_num.end() + 12]))
+            if not follows_unit and 1 <= month <= 12 and 1 <= day <= 31:
+                resolved = _resolve_explicit_date(day, month, now, year)
+                if resolved:
+                    dt_result = resolved.isoformat()
+                    clean_text = text[:m_num.start()] + " " + text[m_num.end():]
+
+    # 3. Ordinal-only day: "1st ko", "2nd ko" -> is mahine ka (ya pichhla mahina)
+    if dt_result is None:
+        m_ord = re.search(r'\b(\d{1,2})(?:st|nd|rd|th)\b', text, re.IGNORECASE)
+        if m_ord:
+            day = int(m_ord.group(1))
+            month, year = now.month, now.year
+            if day > now.day:
+                month -= 1
+                if month == 0:
+                    month, year = 12, year - 1
+            try:
+                resolved = now.replace(year=year, month=month, day=day)
+                dt_result = resolved.isoformat()
+                clean_text = text[:m_ord.start()] + " " + text[m_ord.end():]
+            except ValueError:
+                pass
+
+    # 4. Relative days
+    if dt_result is None:
+        # Parso (2 days ago)
+        if re.search(r'\b(parso|day before yesterday)\b', text, re.IGNORECASE):
+            dt_result = (now - timedelta(days=2)).isoformat()
+            clean_text = re.sub(r'\b(parso|day before yesterday)\b', '', clean_text, flags=re.IGNORECASE)
+        # Kal / Yesterday (1 day ago)
+        elif re.search(r'\b(kal|yesterday)\b', text, re.IGNORECASE):
+            dt_result = (now - timedelta(days=1)).isoformat()
+            clean_text = re.sub(r'\b(kal|yesterday)\b', '', clean_text, flags=re.IGNORECASE)
+        # Aaj / Today
+        elif re.search(r'\b(aaj|today)\b', text, re.IGNORECASE):
+            dt_result = now.isoformat()
+            clean_text = re.sub(r'\b(aaj|today)\b', '', clean_text, flags=re.IGNORECASE)
 
     return clean_text.strip(), dt_result
+
+
+def explicit_date_numbers(text: str) -> set:
+    """Explicit date ke andar aane wale numbers (din/mahina/saal) — inhe amount nahi maanna."""
+    numbers = set()
+
+    # Month-name dates: "30 november 2025", "november 30"
+    for m in MONTH_DATE_RE.finditer(text):
+        day = m.group("d1") or m.group("d2")
+        if day:
+            numbers.add(int(day))
+        if m.group("y"):
+            numbers.add(int(m.group("y")))
+
+    # Numeric dates: "30/11", "30-11-2025", "2025-11-30"
+    for m in NUMERIC_DATE_RE.finditer(text):
+        if m.group("iy"):
+            numbers.update({int(m.group("iy")), int(m.group("im")), int(m.group("id"))})
+            continue
+        # "1/2 kg" date nahi, quantity hai.
+        if _QTY_UNIT_AFTER_RE.match(text[m.end():m.end() + 12]):
+            continue
+        numbers.update({int(m.group("d")), int(m.group("m"))})
+        ys = m.group("y")
+        if ys:
+            numbers.add(_expand_two_digit_year(int(ys)) if len(ys) == 2 else int(ys))
+
+    # Ordinal day: "1st ko", "2nd ko"
+    for m in re.finditer(r'\b(\d{1,2})(?:st|nd|rd|th)\b', text, re.IGNORECASE):
+        numbers.add(int(m.group(1)))
+
+    return numbers
 
 
 def detect_self_transfer(text: str) -> Optional[Dict[str, Any]]:
@@ -582,7 +728,7 @@ def parse_single_chunk(chunk: str, base_dt: Optional[datetime] = None) -> Option
 
     # 14. Build clean description
     desc = re.sub(r'(\d+(?:\.\d+)?)', '', clean_punc)
-    desc = re.sub(r'\b(rs|rupees|inr|spent|on|for|ka|ki|ke|bharvaya|diya|diye|purchased|bought|liya|liye|got|received|bhara|bhari|pay|paid|order|ordered)\b', '', desc)
+    desc = re.sub(r'\b(rs|rupees|inr|spent|on|for|ka|ki|ke|ko|bharvaya|diya|diye|purchased|bought|liya|liye|got|received|bhara|bhari|pay|paid|order|ordered)\b', '', desc)
     desc = re.sub(r'\s+', ' ', desc).strip()
     if not desc:
         desc = classify_category(clean_punc)
@@ -621,6 +767,15 @@ def parse_hinglish_message(text: str, current_time_str: str = "") -> List[Dict[s
     """
     if not text or not text.strip():
         return []
+
+    # "30 november, 2025" me comma date ke andar hai. Split se pehle comma hatao,
+    # warna comma multi-transaction separator ban kar date ko do chunks me tod deta hai.
+    text = re.sub(
+        r'(\b(?:\d{1,2})(?:st|nd|rd|th)?\s+' + MONTH_PATTERN + r'|\b' + MONTH_PATTERN + r'\s+\d{1,2}(?:st|nd|rd|th)?)\s*,\s*((?:19|20)\d{2}\b)',
+        r'\1 \2',
+        text,
+        flags=re.IGNORECASE,
+    )
 
     base_dt = None
     if current_time_str:
