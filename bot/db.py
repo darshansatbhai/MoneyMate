@@ -83,6 +83,20 @@ _deleted_at_col = {"value": None, "checked_at": 0.0}
 _DELETED_AT_RECHECK_SECONDS = 300
 
 
+_last_read_error = {"at": 0.0, "message": ""}
+
+
+def _record_read_error(e: Exception) -> None:
+    _last_read_error.update(at=time.time(), message=str(e))
+
+
+def read_error_warning(max_age_seconds: int = 300) -> str:
+    """Agar haal hi me Supabase read fail hua hai to warning, warna khaali string."""
+    if _last_read_error["at"] and time.time() - _last_read_error["at"] < max_age_seconds:
+        return f"Supabase read fail hua: {_last_read_error['message'][:160]}"
+    return ""
+
+
 def has_deleted_at_column(force: bool = False) -> bool:
     """transactions table me deleted_at column hai ya nahi (5 min cache)."""
     if not supabase:
@@ -212,6 +226,7 @@ def get_active_udhaar_transactions(user_id: str) -> list:
             if res.data:
                 return res.data
         except Exception as e:
+            _record_read_error(e)
             logger.warning(f"Supabase fetch udhaar failed ({e}), checking local SQLite.")
 
     conn = sqlite3.connect(DB_FILE)
@@ -249,12 +264,12 @@ def soft_delete_latest_transaction(user_id: str) -> dict:
             res = q.order("created_at", desc=True).limit(1).execute()
             if res.data:
                 tx = res.data[0]
-                if has_deleted_at_column():
+                if has_deleted_at_column(force=True):
                     supabase.table("transactions").update({"deleted_at": now_iso}).eq("id", tx['id']).execute()
-                else:
-                    # Column nahi hai to undo ka matlab row hatana hi hai.
-                    supabase.table("transactions").delete().eq("id", tx['id']).execute()
-                return tx
+                    return tx
+                # Column nahi hai to permanently delete karna safe nahi hai.
+                logger.error("Undo blocked: transactions.deleted_at column missing; entry NOT deleted.")
+                return {"blocked": True, "reason": "deleted_at column missing", "transaction": tx}
         except Exception as e:
             logger.warning(f"Supabase soft_delete failed ({e}), checking local SQLite.")
 
@@ -293,6 +308,7 @@ def get_month_expense_summary(user_id: str) -> tuple[float, list[tuple[str, floa
             if res.data:
                 txs = res.data
         except Exception as e:
+            _record_read_error(e)
             logger.warning(f"Supabase get_month_expense_summary failed ({e}), checking local SQLite.")
 
     if not txs:
@@ -369,6 +385,7 @@ def get_transactions_in_range(user_id: str, start_iso: str, end_iso: str) -> lis
             if res.data:
                 return res.data
         except Exception as e:
+            _record_read_error(e)
             logger.warning(f"Supabase get_transactions_in_range failed ({e}), checking local SQLite.")
 
     conn = sqlite3.connect(DB_FILE)

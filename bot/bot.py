@@ -27,7 +27,7 @@ from telegram.ext import (
 from db import (
     upsert_user, save_transaction, get_active_udhaar_transactions,
     soft_delete_latest_transaction, get_month_expense_summary, get_now_ist, KOLKATA_TZ,
-    storage_warning
+    storage_warning, read_error_warning
 )
 from parser import parse_expense_text, ParsedTransaction
 from statement_service import generate_statement_image_for_user
@@ -216,6 +216,15 @@ async def perform_undo(telegram_id: int) -> str:
         return "User not found."
         
     deleted_tx = soft_delete_latest_transaction(db_user['id'])
+    if deleted_tx and deleted_tx.get("blocked"):
+        return (
+            "⚠️ <b>Undo nahi kiya gaya.</b>\n\n"
+            "Database ke <code>transactions</code> table me <code>deleted_at</code> column nahi hai, "
+            "aur main aapki entry permanently delete nahi karunga.\n\n"
+            "Supabase → Table Editor → <code>transactions</code> → <b>New column</b>: "
+            "name <code>deleted_at</code>, type <code>timestamptz</code>. "
+            "Uske baad Undo dobara dabaiye."
+        )
     if not deleted_tx:
         return "Nothing to undo."
         
@@ -273,6 +282,17 @@ async def send_statement(message_obj, telegram_id: int, range_type: str = "week"
                     InlineKeyboardButton("⏪ Pichla mahina", callback_data="stmt_range_prev_month")
                 ]
             ])
+            read_warn = read_error_warning()
+            if read_warn:
+                # Read hi fail hua hai to "koi entry nahi mili" jhooth hai — asli dikkat batao.
+                await wait_msg.edit_text(
+                    "❌ <b>Statement nahi ban paya.</b>\n"
+                    "Database se data padha nahi ja saka, isliye list khaali lag rahi hai.\n\n"
+                    f"<code>{html.escape(read_warn)}</code>" + warn_tail,
+                    parse_mode="HTML",
+                    reply_markup=keyboard
+                )
+                return
             await wait_msg.edit_text(
                 f"❌ <b>Is range me koi entry nahi mili.</b>\nKoi doosri range select karke dekhein:" + warn_tail,
                 parse_mode="HTML",
