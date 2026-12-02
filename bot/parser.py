@@ -107,7 +107,8 @@ def fallback_regex_parser(text: str, current_time_str: str = "") -> list[ParsedT
 
 
 def _guard_date_amounts(text: str, txs: list[ParsedTransaction], current_time_str: str) -> list[ParsedTransaction]:
-    """Gemini kabhi date ke number ko amount bana deta hai — aise case me rule-based parser jeetta hai."""
+    """Gemini kabhi date ke number ko amount bana deta hai. Sirf usi entry ko theek karo,
+    baaki Gemini entries ko waise hi rakho (pehle poori list replace ho jati thi)."""
     date_numbers = explicit_date_numbers(text)
     if not date_numbers:
         return txs
@@ -118,18 +119,29 @@ def _guard_date_amounts(text: str, txs: list[ParsedTransaction], current_time_st
         except (TypeError, ValueError):
             return False
 
-    if not any(is_date_amount(tx) for tx in txs):
+    bad_indexes = {i for i, tx in enumerate(txs) if is_date_amount(tx)}
+    if not bad_indexes:
         return txs
 
     logger.warning(
-        "Gemini ne date ka number amount banaya (%s) — rule-based parser use ho raha hai.",
-        [tx.amount for tx in txs],
+        "Gemini ne date ka number amount banaya (entries %s) - sirf wahi entries theek ho rahi hain.",
+        sorted(bad_indexes),
     )
     fallback_txs = fallback_regex_parser(text, current_time_str)
-    if fallback_txs:
-        return fallback_txs
-    # Fallback bhi kuch na de to date-wali entry save hi na karo.
-    return [tx for tx in txs if not is_date_amount(tx)]
+
+    repaired: list[ParsedTransaction] = []
+    for i, tx in enumerate(txs):
+        if i not in bad_indexes:
+            repaired.append(tx)
+            continue
+        if i < len(fallback_txs):
+            # Fallback pehle date strip karta hai, isliye uska amount trust karo
+            # (ho sakta hai asli amount bhi date number jitna hi ho).
+            repaired.append(fallback_txs[i])
+            continue
+        # Sahi amount nahi mila: galat (date wala) amount save karne se behtar hai skip.
+        logger.warning("Entry #%s ka sahi amount nahi mila, skip kar diya.", i)
+    return repaired
 
 
 def parse_expense_text(text: str, current_time_str: str = "") -> list[ParsedTransaction]:

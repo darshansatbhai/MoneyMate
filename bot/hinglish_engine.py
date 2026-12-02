@@ -233,9 +233,11 @@ NUMERIC_DATE_RE = re.compile(
     r")\b"
 )
 
-# "1/2 kg" date nahi, quantity hai — aise numeric token ko date mat samjho.
+# "1/2 kg" / "1/2 kilogram" date nahi, quantity hai — aise numeric token ko date mat samjho.
 _QTY_UNIT_AFTER_RE = re.compile(
-    r"^\s*(?:kg|kilo|gram|gm|g|litre|ltr|l|ml|plate|cup|piece|pc|packet|pkt|bottle|dozen|hour|hours|ghanta|ghante)\b",
+    r"^\s*(?:kilograms?|kilos?|kgs?|grams?|gm|g|litres?|liters?|ltrs?|l|mls?|"
+    r"plate|plates|cup|cups|piece|pieces|pc|pcs|packet|packets|pkt|bottle|bottles|"
+    r"dozen|hour|hours|ghanta|ghante)\b",
     re.IGNORECASE,
 )
 
@@ -350,7 +352,7 @@ def explicit_date_numbers(text: str) -> set:
     # Month-name dates: "30 november 2025", "november 30"
     for m in MONTH_DATE_RE.finditer(text):
         day = m.group("d1") or m.group("d2")
-        if day:
+        if day and 1 <= int(day) <= 31:
             numbers.add(int(day))
         if m.group("y"):
             numbers.add(int(m.group("y")))
@@ -358,19 +360,25 @@ def explicit_date_numbers(text: str) -> set:
     # Numeric dates: "30/11", "30-11-2025", "2025-11-30"
     for m in NUMERIC_DATE_RE.finditer(text):
         if m.group("iy"):
-            numbers.update({int(m.group("iy")), int(m.group("im")), int(m.group("id"))})
+            year, month, day = int(m.group("iy")), int(m.group("im")), int(m.group("id"))
+            if 1 <= month <= 12 and 1 <= day <= 31:
+                numbers.update({day, month, year})
             continue
-        # "1/2 kg" date nahi, quantity hai.
-        if _QTY_UNIT_AFTER_RE.match(text[m.end():m.end() + 12]):
+        # "1/2 kg" / "1/2 kilogram" date nahi, quantity hai.
+        if _QTY_UNIT_AFTER_RE.match(text[m.end():m.end() + 16]):
             continue
-        numbers.update({int(m.group("d")), int(m.group("m"))})
+        day, month = int(m.group("d")), int(m.group("m"))
+        if not (1 <= month <= 12 and 1 <= day <= 31):
+            continue  # "50-50" / "30-70" jaisa split, date nahi
+        numbers.update({day, month})
         ys = m.group("y")
         if ys:
             numbers.add(_expand_two_digit_year(int(ys)) if len(ys) == 2 else int(ys))
 
-    # Ordinal day: "1st ko", "2nd ko"
-    for m in re.finditer(r'\b(\d{1,2})(?:st|nd|rd|th)\b', text, re.IGNORECASE):
-        numbers.add(int(m.group(1)))
+    # Ordinal day: "1st ko", "2nd ko" — lekin "1/3rd share" date nahi.
+    for m in re.finditer(r'(?<![\d/])(\d{1,2})(?:st|nd|rd|th)\b', text, re.IGNORECASE):
+        if 1 <= int(m.group(1)) <= 31:
+            numbers.add(int(m.group(1)))
 
     return numbers
 

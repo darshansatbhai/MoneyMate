@@ -8,6 +8,8 @@
    - Input: `"30 november Ko 2565 Bill hua Papa louise me.. and 29 november ko 1130 bill hua BaghOne Restourant Me !"`
    - Fix: `bot/hinglish_engine.py` now recognises explicit dates (`30 november`, `29 nov ko`, `november 30`, `1st ko`, `2nd ko`), trailing years (`30 november 2025`, `november 30, 2025`) and numeric dates (`30/11`, `30-11-2025`, `2025-11-30`), then removes them before amount extraction. Result verified: ₹2565 saved on 30 Nov and ₹1130 saved on 29 Nov (not ₹30/₹29 on today). `bot/parser.py` AI prompt also got a DATE vs AMOUNT rule + example so Gemini does the same.
    - A 4-digit trailing number is treated as a year only when it looks like one (19xx/20xx), so `"30 november 2565 bill"` keeps 2565 as the amount.
+   - The Gemini guard is **per entry**: if only one entry's amount looks like a date number, just that entry is repaired and every other AI entry is kept (earlier the whole list was replaced, which could lose a second entry).
+   - `50-50`, `30-70`, `1/2 kilogram` and `1/3rd share` are no longer treated as dates, so a real ₹50 amount can't be mistaken for one.
    - `bot/parser.py` now guards the Gemini result: if the AI puts a number that belongs to an explicit date into `amount` (`explicit_date_numbers`), the rule-based parser takes over, so a bad AI result can no longer save ₹30 instead of ₹2565.
    - Two-digit years are expanded correctly: `30/11/99` → 1999 (not 2099), `30/11/25` → 2025.
    - Also removed the stray "saved" word from the reply line.
@@ -23,9 +25,17 @@
    - Post-save keyboard is now two rows (`↩️ Undo` + `📊 Report` on row 1, `📜 Statement` on row 2) so "Monthly Report" no longer gets cut.
 
 5. **Empty Range / Report Issue** — ✅ FIXED (as a consequence of #1)
+   - **Real root cause (live DB, 2026-12-02):** the production `transactions` table never had a `deleted_at` column. Every statement/report/owed query filtered on `deleted_at IS NULL`, so Supabase answered `42703: column transactions.deleted_at does not exist`, the code silently fell back to the throwaway SQLite file, and every range said "koi entry nahi mili". `bot/db.py` now probes the column (5 min cache) and skips the filter when missing, Undo refuses instead of hard-deleting, and a failed Supabase read shows the storage error instead of "no entries" (tests: `bot/tests/test_db.py`).
+     - **One-time SQL step — Supabase → SQL Editor:**
+       ```sql
+       alter table public.transactions
+         add column if not exists deleted_at timestamptz;
+       ```
+       Verify: `select id, created_at, deleted_at from public.transactions order by created_at desc limit 3;`
+       Reads work even without it, but Undo needs this column (soft delete). Safe to run again — `if not exists` makes it a no-op.
    - The empty "Pichla mahina (November)" result happened because November entries were stored with a 01 Dec timestamp. With correct parsed dates they now fall inside the November range. Verified `prev_month` range resolves to `2026-11-01 … 2026-11-30` and date-range queries filter on `created_at`, which now receives the parsed date. Added a regression test proving a 30 Nov entry is inside `prev_month` and outside the current month.
 
-**Verification:** `cd bot && python -m pytest tests -q` → **43 passed** (33 existing + 10 new regression tests for explicit/numeric/comma-year dates, two-digit years, the Gemini date-amount guard and prev_month), plus `py_compile` on the changed Python files. No live Telegram run was done, so the bot UI itself was not visually re-checked.
+**Verification:** `cd bot && python -m pytest tests -q` → **51 passed** (regression tests for explicit/numeric/comma-year dates, two-digit years, the per-entry Gemini guard, non-date slashed numbers, the missing `deleted_at` column, Undo safety and read failures), plus `py_compile` on the changed Python files. No live Telegram run was done, so the bot UI itself was not visually re-checked.
 
 ## Review notes (fresh-eyes pass)
 - Fixed during review: the comma in `november 30, 2025` used to split the message into two transactions; the comma is now normalised away before splitting.

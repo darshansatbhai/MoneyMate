@@ -133,3 +133,32 @@ def test_gemini_date_number_is_not_saved_as_amount(monkeypatch):
     assert txs[0].amount == 2565
     assert txs[0].date is not None
     assert datetime.fromisoformat(txs[0].date).date() == datetime(2026, 11, 30).date()
+def test_guard_fixes_only_the_bad_entry(monkeypatch):
+    """Ek entry ka amount date number ho to baaki Gemini entries girni nahi chahiye."""
+    import parser as parser_module
+
+    class FakeResponse:
+        text = (
+            '{"transactions": ['
+            '{"intent": "expense", "amount": 30, "category": "Food", "note": "chai",'
+            ' "date": "2026-11-30T12:00:00", "needs_clarification": false},'
+            '{"intent": "expense", "amount": 500, "category": "Travel", "note": "petrol",'
+            ' "date": null, "needs_clarification": false}'
+            ']}'
+        )
+
+    class FakeModels:
+        def generate_content(self, **kwargs):
+            return FakeResponse()
+
+    class FakeClient:
+        models = FakeModels()
+
+    monkeypatch.setattr(parser_module, "client", FakeClient())
+
+    ref = datetime(2026, 12, 1, 19, 23, tzinfo=KOLKATA_TZ).isoformat()
+    # Newline chunking ki wajah se fallback sirf pehla hissa padh pata hai; phir bhi
+    # doosri Gemini entry (petrol 500) bachni chahiye.
+    txs = parse_expense_text("30 November ko 30 ka chai\nPetrol 500", ref)
+    assert [t.amount for t in txs] == [30, 500]
+    assert txs[1].note == "petrol"

@@ -21,6 +21,7 @@ from hinglish_engine import (
     extract_quantity_and_price,
     classify_category,
     detect_self_transfer,
+    explicit_date_numbers,
     KOLKATA_TZ
 )
 
@@ -310,3 +311,15 @@ def test_explicit_date_with_comma_year():
     assert len(res) == 1
     assert res[0]["amount"] == 500
     assert datetime.fromisoformat(res[0]["date"]).date() == datetime(2025, 11, 30).date()
+def test_slashed_non_dates_are_not_date_numbers():
+    # "50-50" split hai, date nahi.
+    assert explicit_date_numbers("Dinner 1200 hum 50-50 share kiya") == set()
+    # "1/2 kilogram" quantity hai, date nahi (kilo/kilogram dono).
+    assert explicit_date_numbers("1/2 kilogram aata 50") == set()
+    assert explicit_date_numbers("1/2 kg aata 50") == set()
+    # "1/3rd share" bhi date nahi.
+    assert explicit_date_numbers("1/3rd share 300") == set()
+    # Asli dates abhi bhi pakdi jati hain.
+    assert 30 in explicit_date_numbers("30/11 ko 2565 bill")
+    assert 2025 in explicit_date_numbers("30/11/2025 ko 1130 bill")
+    assert 30 in explicit_date_numbers("30 november 2025 ko 2565 bill")
