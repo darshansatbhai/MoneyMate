@@ -75,6 +75,42 @@ def init_local_db():
 
 init_local_db()
 
+# Kuch deployments me transactions table par deleted_at column hi nahi hota.
+# Us case me "deleted_at IS NULL" filter har query ko error de deta hai aur
+# reads chupchaap khaali laut aate hain (statement "koi entry nahi mili").
+# Isliye column ek baar probe karke yaad rakhte hain.
+_deleted_at_col = {"value": None, "checked_at": 0.0}
+_DELETED_AT_RECHECK_SECONDS = 300
+
+
+def has_deleted_at_column(force: bool = False) -> bool:
+    """transactions table me deleted_at column hai ya nahi (5 min cache)."""
+    if not supabase:
+        return False
+    now = time.time()
+    if (
+        not force
+        and _deleted_at_col["value"] is not None
+        and now - _deleted_at_col["checked_at"] < _DELETED_AT_RECHECK_SECONDS
+    ):
+        return _deleted_at_col["value"]
+    try:
+        supabase.table("transactions").select("deleted_at").limit(1).execute()
+        ok = True
+    except Exception as e:
+        if "42703" in str(e) or "deleted_at" in str(e):
+            logger.error(
+                "transactions.deleted_at column missing - soft delete/undo limited. "
+                "Fix: ALTER TABLE public.transactions ADD COLUMN IF NOT EXISTS deleted_at timestamptz;"
+            )
+            ok = False
+        else:
+            # Network/transient error: column maan lo, warna galat branch chal jayegi.
+            return True
+    _deleted_at_col.update(value=ok, checked_at=now)
+    return ok
+
+
 def upsert_user(telegram_id: int, name: str) -> dict:
     """Upsert user into Supabase or fallback to local SQLite."""
     # 1. Try Supabase
@@ -169,7 +205,10 @@ def get_active_udhaar_transactions(user_id: str) -> list:
     """Get non-deleted udhaar transactions for a user."""
     if supabase:
         try:
-            res = supabase.table("transactions").select("*").eq("user_id", user_id).is_("deleted_at", "null").execute()
+            q = supabase.table("transactions").select("*").eq("user_id", user_id)
+            if has_deleted_at_column():
+                q = q.is_("deleted_at", "null")
+            res = q.execute()
             if res.data:
                 return res.data
         except Exception as e:
@@ -204,10 +243,17 @@ def soft_delete_latest_transaction(user_id: str) -> dict:
     now_iso = get_now_ist().isoformat()
     if supabase:
         try:
-            res = supabase.table("transactions").select("*").eq("user_id", user_id).is_("deleted_at", "null").order("created_at", desc=True).limit(1).execute()
+            q = supabase.table("transactions").select("*").eq("user_id", user_id)
+            if has_deleted_at_column():
+                q = q.is_("deleted_at", "null")
+            res = q.order("created_at", desc=True).limit(1).execute()
             if res.data:
                 tx = res.data[0]
-                supabase.table("transactions").update({"deleted_at": now_iso}).eq("id", tx['id']).execute()
+                if has_deleted_at_column():
+                    supabase.table("transactions").update({"deleted_at": now_iso}).eq("id", tx['id']).execute()
+                else:
+                    # Column nahi hai to undo ka matlab row hatana hi hai.
+                    supabase.table("transactions").delete().eq("id", tx['id']).execute()
                 return tx
         except Exception as e:
             logger.warning(f"Supabase soft_delete failed ({e}), checking local SQLite.")
@@ -240,7 +286,10 @@ def get_month_expense_summary(user_id: str) -> tuple[float, list[tuple[str, floa
     txs = []
     if supabase:
         try:
-            res = supabase.table("transactions").select("*").eq("user_id", user_id).eq("transaction_type", "expense").is_("deleted_at", "null").gte("created_at", start_of_month).execute()
+            q = supabase.table("transactions").select("*").eq("user_id", user_id).eq("transaction_type", "expense")
+            if has_deleted_at_column():
+                q = q.is_("deleted_at", "null")
+            res = q.gte("created_at", start_of_month).execute()
             if res.data:
                 txs = res.data
         except Exception as e:
@@ -308,12 +357,11 @@ def get_transactions_in_range(user_id: str, start_iso: str, end_iso: str) -> lis
     """Get active transactions in a date range, newest first."""
     if supabase:
         try:
+            q = supabase.table("transactions").select("*").eq("user_id", user_id)
+            if has_deleted_at_column():
+                q = q.is_("deleted_at", "null")
             res = (
-                supabase.table("transactions")
-                .select("*")
-                .eq("user_id", user_id)
-                .is_("deleted_at", "null")
-                .gte("created_at", start_iso)
+                q.gte("created_at", start_iso)
                 .lte("created_at", end_iso)
                 .order("created_at", desc=True)
                 .execute()
