@@ -184,9 +184,19 @@ Rules:
 - Agar user kharcha likhna chahta hai par amount nahi diya, ek line me amount pooch lo.
 - Agar user total/summary maange to bolo: /report bhejo, ya range ke saath /statement.
 - Koi naya amount, date ya transaction mat banao.
-- Markdown, headings ya bullet list mat use karo. Zyada se zyada 1 emoji.
+- Markdown, headings ya bullet list mat use karo. Zyada se zyada 2 emoji.
+- Jawab 2-3 chhoti lines se lamba na ho (max 3 lines, max ~250 characters).
 - User gaali de ya pareshan ho to shaant raho aur madad offer karo.
 """
+
+
+def _limit_reply_lines(text: str, max_lines: int = 3, max_chars: int = 300) -> str:
+    """AI kabhi lamba lecture de de - 2-3 lines me kaat do."""
+    lines = [line.strip() for line in text.splitlines() if line.strip()]
+    trimmed = "\n".join(lines[:max_lines])
+    if len(trimmed) > max_chars:
+        trimmed = trimmed[:max_chars].rstrip(" ,.;:-") + "..."
+    return trimmed
 
 
 def generate_chat_reply(text: str, current_time_str: str = "", user_name: str = "") -> Optional[str]:
@@ -215,8 +225,7 @@ def generate_chat_reply(text: str, current_time_str: str = "", user_name: str = 
                 max_output_tokens=160,
             ),
         )
-        reply = (response.text or "").strip()
-        return reply or None
+        return _limit_reply_lines(response.text or "") or None
     except Exception as e:
         logger.warning("Chat reply fail hui (%s) - simple template use hoga.", e)
         return None

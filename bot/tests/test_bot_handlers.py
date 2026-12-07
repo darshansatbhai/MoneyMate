@@ -22,6 +22,7 @@ class FakeMessage:
         self.edits = []
         self.photos = []
         self.documents = []
+        self.reactions = []
         self.deleted = False
 
     async def reply_html(self, text, **kwargs):
@@ -46,6 +47,9 @@ class FakeMessage:
 
     async def delete(self):
         self.deleted = True
+
+    async def set_reaction(self, reaction, **kwargs):
+        self.reactions.append(reaction[0].emoji)
 
 
 class FakeUser:
@@ -452,6 +456,73 @@ def test_natural_report_request_opens_statement(monkeypatch):
     monkeypatch.setattr(bot_module, "send_statement", _fake_statement)
 
     update = FakeUpdate("is mahine kitna kharch hua", user_id=920004)
+    _run(bot_module.handle_text(update, FakeContext()))
+
+    assert called == ["month"]
+
+def test_saved_entry_gets_a_reaction(monkeypatch):
+    _patch_user(monkeypatch)
+    _patch_db_write(monkeypatch)
+    monkeypatch.setattr(
+        bot_module,
+        "parse_expense_text",
+        lambda text, now: [ParsedTransaction(intent="expense", amount=20, category="Food")],
+    )
+
+    update = FakeUpdate("20 ki chai", user_id=930001)
+    _run(bot_module.handle_text(update, FakeContext()))
+
+    assert update.message.reactions == ["👍"]
+
+
+def test_reaction_failure_does_not_break_saving(monkeypatch):
+    _patch_user(monkeypatch)
+    saved = _patch_db_write(monkeypatch)
+    monkeypatch.setattr(
+        bot_module,
+        "parse_expense_text",
+        lambda text, now: [ParsedTransaction(intent="expense", amount=20, category="Food")],
+    )
+
+    async def _boom(reaction, **kwargs):
+        raise RuntimeError("reaction not allowed")
+
+    update = FakeUpdate("20 ki chai", user_id=930002)
+    update.message.set_reaction = _boom
+    _run(bot_module.handle_text(update, FakeContext()))
+
+    assert len(saved) == 1
+    assert "note kar liya" in update.message.edits[-1][0]
+
+
+def test_statement_not_opened_for_plain_kharch_statement(monkeypatch):
+    """"aaj bahut kharch hua" sawaal nahi hai - statement nahi khulna chahiye."""
+    called = []
+
+    async def _fake_statement(*a, **k):
+        called.append(True)
+
+    monkeypatch.setattr(bot_module, "send_statement", _fake_statement)
+    _patch_user(monkeypatch)
+    monkeypatch.setattr(bot_module, "parse_expense_text", lambda text, now: [])
+    monkeypatch.setattr(bot_module, "generate_chat_reply", lambda text, now, name: "Ohho, sambhalo 🙂")
+
+    update = FakeUpdate("aaj bahut kharch hua", user_id=930003)
+    _run(bot_module.handle_text(update, FakeContext()))
+
+    assert called == []
+    assert update.message.edits[-1][0] == "Ohho, sambhalo 🙂"
+
+
+def test_statement_opens_for_short_question(monkeypatch):
+    called = []
+
+    async def _fake_statement(message_obj, telegram_id, range_type="week", as_document=False):
+        called.append(range_type)
+
+    monkeypatch.setattr(bot_module, "send_statement", _fake_statement)
+
+    update = FakeUpdate("is mahine ka kharcha?", user_id=930004)
     _run(bot_module.handle_text(update, FakeContext()))
 
     assert called == ["month"]

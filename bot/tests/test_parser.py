@@ -202,3 +202,31 @@ def test_generate_chat_reply_without_client(monkeypatch):
 
     monkeypatch.setattr(parser_module, "client", None)
     assert parser_module.generate_chat_reply("kaise ho") is None
+
+def test_generate_chat_reply_is_limited_to_three_lines(monkeypatch):
+    import parser as parser_module
+
+    class FakeResponse:
+        text = "line one\nline two\n\nline three\nline four\nline five"
+
+    class FakeModels:
+        def generate_content(self, **kwargs):
+            return FakeResponse()
+
+    class FakeClient:
+        models = FakeModels()
+
+    monkeypatch.setattr(parser_module, "client", FakeClient())
+    reply = parser_module.generate_chat_reply("kuch bhi")
+
+    assert reply == "line one\nline two\nline three"
+
+
+def test_limit_reply_lines_caps_characters():
+    import parser as parser_module
+
+    long_reply = "a" * 500
+    trimmed = parser_module._limit_reply_lines(long_reply)
+
+    assert len(trimmed) <= 303
+    assert trimmed.endswith("...")

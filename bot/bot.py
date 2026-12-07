@@ -19,7 +19,7 @@ import re
 from datetime import datetime
 
 from dotenv import load_dotenv
-from telegram import InlineKeyboardButton, InlineKeyboardMarkup, Update
+from telegram import InlineKeyboardButton, InlineKeyboardMarkup, ReactionTypeEmoji, Update
 from telegram.ext import (
     Application,
     CallbackQueryHandler,
@@ -380,6 +380,50 @@ def _is_greeting(text_lower: str) -> bool:
     return bool(GREETING_RE.search(text_lower))
 
 
+# Statement sirf tab khule jab user sawaal/maang kar raha ho ("kitna kharch hua?",
+# "report dikhao") - bas "kharch hua" bolne par nahi.
+STATEMENT_ASK_RE = re.compile(
+    r"\b(kitna|kitne|kitni|hisaab|hisab|statement|dikhao|dikha\s*do|batao|summary|report)\b",
+    re.IGNORECASE,
+)
+STATEMENT_MONEY_RE = re.compile(
+    r"\b(kharch|kharcha|kharchaa|spend|spent|expense|report|statement|hisaab|hisab|total|paise|paisa)\b",
+    re.IGNORECASE,
+)
+
+
+def _is_statement_request(text_lower: str) -> bool:
+    """Sawaal jaisa money message -> statement. Simple ''kharch hua'' -> chat."""
+    if re.search(r"\d", text_lower):
+        return False
+    money = bool(STATEMENT_MONEY_RE.search(text_lower))
+    question = "?" in text_lower or bool(STATEMENT_ASK_RE.search(text_lower))
+    return money and question
+
+
+# Saved entry par ek chhota reaction - insaan jaisa feel. Fail ho to ignore.
+REACTION_EMOJI = {
+    "expense": "👍",
+    "income": "🎉",
+    "lent": "🤝",
+    "borrowed": "🤝",
+    "settle_received": "✅",
+    "settle_paid": "✅",
+    "self_transfer": "🔄",
+    "investment": "📈",
+}
+
+
+async def _react_to_saved(update: Update, parsed_list: list) -> None:
+    if not parsed_list or not update.message:
+        return
+    emoji = REACTION_EMOJI.get(parsed_list[0].intent, "👍")
+    try:
+        await update.message.set_reaction([ReactionTypeEmoji(emoji=emoji)])
+    except Exception as e:  # reactions optional hain, reply na ruke
+        logger.debug("Reaction set nahi hui: %s", e)
+
+
 async def handle_text(update: Update, context: ContextTypes.DEFAULT_TYPE) -> int:
     user = update.effective_user
     text = update.message.text
@@ -403,11 +447,7 @@ async def handle_text(update: Update, context: ContextTypes.DEFAULT_TYPE) -> int
         return ConversationHandler.END
 
     # Natural language statement request detection (if message does not contain transaction digits)
-    statement_keywords = [
-        "statement", "hisaab", "hisab", "kharcha dikhao", "report image",
-        "kitna kharch", "kharch hua", "kharcha hua", "kitna bacha", "total kharch",
-    ]
-    if any(kw in text_lower for kw in statement_keywords) and not re.search(r'\d+', text):
+    if _is_statement_request(text_lower):
         r_type = "week"
         if "aaj" in text_lower or "today" in text_lower:
             r_type = "today"
@@ -503,6 +543,7 @@ async def handle_text(update: Update, context: ContextTypes.DEFAULT_TYPE) -> int
                 replies.append(f"{emoji} ₹{parsed.amount:g} {label} — note kar liya · 🕒 {dt_str}")
 
             
+            await _react_to_saved(update, parsed_list)
             reply_text = "\n".join(replies)
             warn = storage_warning()
             if warn:

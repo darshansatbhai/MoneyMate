@@ -102,3 +102,17 @@ History rewrite (BFG/filter-repo + force push) destructive hai, isliye nahi kiya
 - Tests: 84 (bot handlers 21 + webhook 5 + parser chat tests 3 + baaki existing).
   Chat reply tests mock hain, network call nahi hoti.
 
+---
+
+## Section E — Reply tuning + reactions (done, 2026-12-07)
+
+- AI chat reply hard limit: max **3 lines / ~300 chars** (`_limit_reply_lines`), prompt me bhi
+  likha hai. Lamba lecture nahi aayega.
+- Statement sirf **sawaal** par khulta hai (`_is_statement_request`): money word + (`?` ya
+  kitna/hisaab/dikhao/batao/statement). `"aaj bahut kharch hua"` ab chat reply hai,
+  `"is mahine ka kharcha?"` statement. Digits wale message kabhi statement nahi kholte.
+- Saved entry par Telegram **reaction** (`_react_to_saved`): 👍 expense, 🎉 income, 🤝 udhaar,
+  ✅ settle, 🔄 transfer, 📈 investment. Reaction fail ho to chupchaap ignore — saving nahi rukti.
+  Note: private chat me har jagah chalta hai; group me bot ko permission chahiye.
+- Tests: **90 passed**, coverage 69%.
+

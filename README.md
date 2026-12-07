@@ -79,7 +79,8 @@ This repository is **not** infrastructure / IaC. The only deployment files are
 
 - **Text-only entry** — every transaction comes from a normal chat message in Hindi, Hinglish or English.
 - **AI parsing** — Gemini 2.5 Flash returns a validated JSON object (type, amount, category, person, note, date) through a Pydantic schema.
-- **Natural replies** — messages that are not expenses (chit-chat, questions) get a short Hinglish answer from the same Gemini key instead of a red error, and "is mahine kitna kharch hua" opens the statement directly.
+- **Natural replies** — messages that are not expenses (chit-chat, questions) get a short Hinglish answer (max 3 lines) from the same Gemini key instead of a red error. Only a real question like "is mahine kitna kharch hua?" opens the statement; a plain "kharch hua" does not.
+- **Reactions** — a saved entry gets a Telegram reaction (👍 expense, 🎉 income, 🤝 udhaar, 🔄 transfer), and if Telegram rejects the reaction the entry is still saved.
 - **Multiple entries in one message** — `1st ko 100 ka petrol, 2nd ko 200 ki coffee` becomes two rows.
 - **Udhaar ledger** — `lent`, `borrowed`, `settle_paid` and `settle_received` with a per-person balance shown by `/owed`.
 - **Monthly summary** — `/report` returns the month's spend and the top categories.
