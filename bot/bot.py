@@ -427,6 +427,40 @@ async def _react_to_saved(update: Update, parsed_list: list) -> None:
         logger.debug("Reaction set nahi hui: %s", e)
 
 
+# Free text me undo maangna ("ye undo kar do", "dono entries hata do") — aise message
+# ko transaction samajhna galat tha, isliye pehle undo chalta hai.
+UNDO_INTENT_RE = re.compile(
+    r"\b(undo|hata\s*do|hata\s*de|hatao|delete\s*kar\s*do|delete\s*kar|mita\s*do|remove\s*kar\s*do|nikal\s*do)\b",
+    re.IGNORECASE,
+)
+UNDO_TWO_RE = re.compile(r"\b(dono|dono\s+entries|dono\s+entry|both|do\s+entries|do\s+entry)\b", re.IGNORECASE)
+UNDO_N_RE = re.compile(r"\b(\d+)\s*(?:entries|entry|transactions|transaction)\b", re.IGNORECASE)
+
+
+def _undo_count(text_lower: str) -> int:
+    """Kitni entries hatani hain: 'dono' = 2, '3 entries' = 3, warna 1."""
+    if UNDO_TWO_RE.search(text_lower):
+        return 2
+    match = UNDO_N_RE.search(text_lower)
+    if match:
+        return max(1, min(10, int(match.group(1))))
+    return 1
+
+
+async def perform_undo_many(telegram_id: int, count: int) -> str:
+    """Ek ya zyada latest entries soft-delete karo (column na ho to blocked message)."""
+    messages = []
+    for _ in range(max(1, count)):
+        message = await perform_undo(telegram_id)
+        if message == "Nothing to undo." or "Undo nahi kiya gaya" in message:
+            if not messages:
+                return message
+            messages.append("ℹ️ Uske pehle koi entry nahi thi.")
+            break
+        messages.append(message)
+    return "\n".join(messages)
+
+
 async def handle_text(update: Update, context: ContextTypes.DEFAULT_TYPE) -> int:
     user = update.effective_user
     text = update.message.text
@@ -450,6 +484,12 @@ async def handle_text(update: Update, context: ContextTypes.DEFAULT_TYPE) -> int
         return ConversationHandler.END
 
     # Natural language statement request detection (if message does not contain transaction digits)
+    if UNDO_INTENT_RE.search(text_lower):
+        # "ye undo kar do" / "dono entries hata do": entry banao mat, hatao.
+        undo_message = await perform_undo_many(user.id, _undo_count(text_lower))
+        await update.message.reply_html(undo_message)
+        return ConversationHandler.END
+
     if _is_statement_request(text_lower):
         r_type = "week"
         if "aaj" in text_lower or "today" in text_lower:

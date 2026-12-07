@@ -595,3 +595,59 @@ def test_stop_and_resume_toggle_greetings(monkeypatch):
     _run(bot_module.resume_command(resume_update, FakeContext()))
 
     assert calls == [(940005, False), (940005, True)]
+
+# ------------------------------------------------- free-text undo requests
+def test_undo_count_detection():
+    assert bot_module._undo_count("ye undo kar do") == 1
+    assert bot_module._undo_count("dono entries hata do") == 2
+    assert bot_module._undo_count("both entries delete kar do") == 2
+    assert bot_module._undo_count("3 entries hata do") == 3
+
+
+def test_free_text_undo_does_not_create_entries(monkeypatch):
+    """'ye undo kar do' message entry nahi banata — undo chalta hai."""
+    _patch_user(monkeypatch)
+
+    def _boom(*a, **k):
+        raise AssertionError("undo message parse nahi hona chahiye")
+
+    monkeypatch.setattr(bot_module, "parse_expense_text", _boom)
+    monkeypatch.setattr(
+        bot_module,
+        "soft_delete_latest_transaction",
+        lambda uid: {"id": "tx-1", "amount": 350.0, "category": "Other", "description": "wapis mile"},
+    )
+
+    update = FakeUpdate("(Mummy se recharge Ke 300 + 350 rs wapis mile) ye undo kar do dono entries", user_id=950001)
+    _run(bot_module.handle_text(update, FakeContext()))
+
+    text = update.message.replies[-1][0]
+    assert "Undone" in text
+    assert "350.00" in text
+
+
+def test_free_text_undo_removes_two_entries(monkeypatch):
+    _patch_user(monkeypatch)
+    monkeypatch.setattr(bot_module, "parse_expense_text", lambda *a, **k: [])
+    rows = [
+        {"id": "tx-2", "amount": 350.0, "category": "Other", "description": "wapis mile"},
+        {"id": "tx-1", "amount": 300.0, "category": "Bills", "description": "mummy se recharge"},
+    ]
+    monkeypatch.setattr(bot_module, "soft_delete_latest_transaction", lambda uid: rows.pop(0) if rows else None)
+
+    update = FakeUpdate("dono entries undo kar do", user_id=950002)
+    _run(bot_module.handle_text(update, FakeContext()))
+
+    text = update.message.replies[-1][0]
+    assert "350.00" in text and "300.00" in text
+    assert text.count("Undone") == 2
+
+
+def test_free_text_undo_with_nothing_to_undo(monkeypatch):
+    _patch_user(monkeypatch)
+    monkeypatch.setattr(bot_module, "soft_delete_latest_transaction", lambda uid: None)
+
+    update = FakeUpdate("undo kar do", user_id=950003)
+    _run(bot_module.handle_text(update, FakeContext()))
+
+    assert update.message.replies[-1][0] == "Nothing to undo."
