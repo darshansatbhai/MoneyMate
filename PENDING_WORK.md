@@ -116,3 +116,28 @@ History rewrite (BFG/filter-repo + force push) destructive hai, isliye nahi kiya
   Note: private chat me har jagah chalta hai; group me bot ko permission chahiye.
 - Tests: **90 passed**, coverage 69%.
 
+---
+
+## Section F — Group trip ledger + daily greetings (done, 2026-12-07)
+
+**Required SQL (Supabase -> SQL Editor, ek hi baar):**
+
+```sql
+alter table public.transactions add column if not exists chat_id text;
+alter table public.users add column if not exists last_greeting date;
+alter table public.users add column if not exists greetings_enabled boolean not null default true;
+```
+
+- `db.has_column()` generic probe (5 min cache) — columns na hone par bhi bot chalta hai:
+  group entries bina `chat_id` save hoti hain, `/trip` "ledger khaali" dikhata hai,
+  `/greet` 0 sent return karta hai.
+- `bot/trip.py`: equal-split settle-up + Telegram HTML summary. Bot group me `chat_id`
+  save karta hai aur `/trip` se total / kisne kitna diya / kaun kisko kitna de dikhata hai.
+- `bot/greetings.py`: IST slots (morning 7-11, afternoon 12-16, evening 17-20,
+  night 21-23), din me ek greeting per user (`users.last_greeting`), blocked users
+  skip, `/stop` + `/resume`.
+- `POST /greet` (`webhook.py`) — `X-Greet-Secret` header, `GREET_SECRET` ya
+  `WEBHOOK_SECRET` se match; `application` ready na ho to 503.
+- `.github/workflows/greetings.yml` — har 30 min cron + manual dispatch.
+- Tests: **112 total**, ruff clean.
+

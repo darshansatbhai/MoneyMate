@@ -19,6 +19,7 @@ from telegram import Update
 
 from bot import get_application
 from db import storage_status, supabase_host
+from greetings import send_due_greetings
 
 logging.basicConfig(format='%(asctime)s - %(name)s - %(levelname)s - %(message)s', level=logging.INFO)
 logger = logging.getLogger(__name__)
@@ -72,6 +73,18 @@ async def telegram_webhook(request: Request):
     
     await application.process_update(update)
     return Response(status_code=200, content="OK")
+
+@app.post("/greet")
+async def send_greetings(request: Request):
+    """GitHub Actions cron isse har 30 min me hit karta hai (secret header ke saath)."""
+    expected = os.getenv("GREET_SECRET") or os.getenv("WEBHOOK_SECRET") or ""
+    provided = request.headers.get("X-Greet-Secret", "")
+    if not expected or provided != expected:
+        return Response(status_code=403, content="Forbidden")
+    if application is None:
+        return Response(status_code=503, content="Bot not ready")
+    return await send_due_greetings(application.bot)
+
 
 @app.get("/health")
 async def health_check():

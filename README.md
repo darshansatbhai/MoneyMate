@@ -80,6 +80,8 @@ This repository is **not** infrastructure / IaC. The only deployment files are
 - **Text-only entry** — every transaction comes from a normal chat message in Hindi, Hinglish or English.
 - **AI parsing** — Gemini 2.5 Flash returns a validated JSON object (type, amount, category, person, note, date) through a Pydantic schema.
 - **Natural replies** — messages that are not expenses (chit-chat, questions) get a short Hinglish answer (max 3 lines) from the same Gemini key instead of a red error. Only a real question like "is mahine kitna kharch hua?" opens the statement; a plain "kharch hua" does not.
+- **Group trip ledger** — bot ko group me add karo, wahan likha har kharcha `chat_id` ke saath save hota hai; `/trip` se total, kisne kitna diya aur equal-split settle-up milta hai.
+- **Daily greetings** — good morning/afternoon/evening/night IST ke hisaab se, din me ek baar per user (GitHub Actions cron `/greet` ko hit karta hai). `/stop` se band, `/resume` se chalu.
 - **Reactions** — a saved entry gets a Telegram reaction (👍 expense, 🎉 income, 🤝 udhaar, 🔄 transfer), and if Telegram rejects the reaction the entry is still saved.
 - **Multiple entries in one message** — `1st ko 100 ka petrol, 2nd ko 200 ki coffee` becomes two rows.
 - **Udhaar ledger** — `lent`, `borrowed`, `settle_paid` and `settle_received` with a per-person balance shown by `/owed`.
@@ -231,6 +233,7 @@ never committed (`.gitignore` ignores every `.env` file, including `.env.local`)
 | `WEBHOOK_URL` | bot (production) | Public `/telegram` URL; empty means polling mode |
 | `WEBHOOK_SECRET` | bot (production) | Secret Telegram must send with each update (else 403) |
 | `RENDER_GIT_COMMIT` | bot (production) | Set by Render; shown by `/health` |
+| `GREET_SECRET` | bot (production), Actions | `/greet` ka header secret (na ho to `WEBHOOK_SECRET` use hota hai) |
 | `NEXT_PUBLIC_SUPABASE_URL` | dashboard (browser) | Supabase URL used by the client |
 | `NEXT_PUBLIC_SUPABASE_ANON_KEY` | dashboard (browser) | Anon key for the client (RLS applies) |
 

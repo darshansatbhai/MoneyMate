@@ -33,16 +33,19 @@ from telegram.ext import (
 from db import (
     KOLKATA_TZ,
     get_active_udhaar_transactions,
+    get_group_summary,
     get_month_expense_summary,
     get_now_ist,
     read_error_warning,
     save_transaction,
+    set_greetings_enabled,
     soft_delete_latest_transaction,
     storage_warning,
     upsert_user,
 )
 from parser import generate_chat_reply, parse_expense_text
 from statement_service import generate_statement_image_for_user
+from trip import format_trip_summary
 
 load_dotenv()
 
@@ -499,11 +502,16 @@ async def handle_text(update: Update, context: ContextTypes.DEFAULT_TYPE) -> int
                 return WAITING_FOR_INPUT
             
         db_user = upsert_user(user.id, user.full_name)
+        chat = update.effective_chat
+        is_group = bool(chat and chat.type in ("group", "supergroup"))
+        group_chat_id = str(chat.id) if is_group else None
         if db_user:
             replies = []
             for parsed in parsed_list:
                 tx_data = parsed.model_dump()
                 tx_data['transaction_type'] = parsed.intent
+                if group_chat_id:
+                    tx_data['chat_id'] = group_chat_id
                 if parsed.person:
                     tx_data['person'] = parsed.person
                 save_transaction(db_user['id'], tx_data)
@@ -548,6 +556,8 @@ async def handle_text(update: Update, context: ContextTypes.DEFAULT_TYPE) -> int
             warn = storage_warning()
             if warn:
                 reply_text += f"\n\n{warn}"
+            if is_group:
+                reply_text += "\n\n👥 Ye group trip ledger me bhi add hua — total ke liye /trip"
             if len(parsed_list) > 1:
                 await wait_msg.edit_text(f"✅ {len(parsed_list)} entries note kar li:\n\n{reply_text}", reply_markup=get_post_action_keyboard())
             else:
@@ -576,9 +586,43 @@ async def help_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
         "/report — is mahine ka summary\n"
         "/statement — statement card\n"
         "/hisab — poori history\n"
+        "/trip — group trip ka total (group me)\n"
         "/undo — last entry hatao\n"
+        "/stop — greetings band karo\n"
+        "/resume — greetings chalu karo\n"
         "/help — ye madad"
     )
+
+async def trip_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    """/trip — group ke travel ledger ka total, kisne kitna diya, settle-up."""
+    chat = update.effective_chat
+    if not chat or chat.type not in ("group", "supergroup"):
+        await update.message.reply_html(
+            "ℹ️ <b>/trip group ke liye hai.</b>\n\n"
+            "Mujhe kisi group (jaise travel trip) me add karo, wahan sab entries "
+            "ek hi ledger me jayengi. Private chat me aapka personal hisaab chalta hai."
+        )
+        return
+    summary = get_group_summary(str(chat.id))
+    await update.message.reply_html(format_trip_summary(summary))
+
+
+async def stop_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    """/stop — good morning/night type messages band karo."""
+    ok = set_greetings_enabled(update.effective_user.id, False)
+    if ok:
+        await update.message.reply_text("Theek hai 👍 Ab main khud se greeting nahi bhejunga. Wapas chalu karne ke liye /resume.")
+    else:
+        await update.message.reply_text("Abhi ye setting save nahi ho payi — thodi der baad try karo.")
+
+
+async def resume_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    ok = set_greetings_enabled(update.effective_user.id, True)
+    if ok:
+        await update.message.reply_text("Done ✅ Ab aapko din me ek baar greeting milegi.")
+    else:
+        await update.message.reply_text("Abhi ye setting save nahi ho payi — thodi der baad try karo.")
+
 
 def get_application():
     token = os.getenv("TELEGRAM_BOT_TOKEN")
@@ -593,6 +637,9 @@ def get_application():
             CommandHandler("start", start),
             CommandHandler("menu", menu),
             CommandHandler("help", help_command),
+            CommandHandler("trip", trip_command),
+            CommandHandler("stop", stop_command),
+            CommandHandler("resume", resume_command),
             CommandHandler("owed", owed_command),
             CommandHandler("undo", undo_command),
             CommandHandler("report", report_command),
@@ -610,6 +657,9 @@ def get_application():
             CommandHandler("start", start),
             CommandHandler("menu", menu),
             CommandHandler("help", help_command),
+            CommandHandler("trip", trip_command),
+            CommandHandler("stop", stop_command),
+            CommandHandler("resume", resume_command),
             CommandHandler("owed", owed_command),
             CommandHandler("undo", undo_command),
             CommandHandler("report", report_command),

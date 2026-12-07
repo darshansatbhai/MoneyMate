@@ -7,6 +7,7 @@ monkeypatch se replace hote hain, isliye ye tests offline chalte hain.
 import asyncio
 import os
 import sys
+from types import SimpleNamespace
 
 sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), "..")))
 
@@ -62,9 +63,10 @@ class FakeUser:
 
 
 class FakeUpdate:
-    def __init__(self, text="", user_id=42):
+    def __init__(self, text="", user_id=42, chat_type="private"):
         self.message = FakeMessage(text)
         self.effective_user = FakeUser(user_id)
+        self.effective_chat = SimpleNamespace(id=user_id, type=chat_type)
         self.callback_query = None
 
 
@@ -526,3 +528,70 @@ def test_statement_opens_for_short_question(monkeypatch):
     _run(bot_module.handle_text(update, FakeContext()))
 
     assert called == ["month"]
+
+# ------------------------------------------------------- group trip ledger
+def test_group_save_includes_chat_id(monkeypatch):
+    _patch_user(monkeypatch)
+    saved = _patch_db_write(monkeypatch)
+    monkeypatch.setattr(
+        bot_module,
+        "parse_expense_text",
+        lambda text, now: [ParsedTransaction(intent="expense", amount=200, category="Travel")],
+    )
+
+    update = FakeUpdate("200 cab", user_id=940001, chat_type="group")
+    _run(bot_module.handle_text(update, FakeContext()))
+
+    assert saved[0][1]["chat_id"] == "940001"
+    assert "/trip" in update.message.edits[-1][0]
+
+
+def test_private_save_has_no_chat_id(monkeypatch):
+    _patch_user(monkeypatch)
+    saved = _patch_db_write(monkeypatch)
+    monkeypatch.setattr(
+        bot_module,
+        "parse_expense_text",
+        lambda text, now: [ParsedTransaction(intent="expense", amount=20, category="Food")],
+    )
+
+    update = FakeUpdate("20 ki chai", user_id=940002)
+    _run(bot_module.handle_text(update, FakeContext()))
+
+    assert "chat_id" not in saved[0][1]
+
+
+def test_trip_command_in_private_explains_group(monkeypatch):
+    update = FakeUpdate("/trip", user_id=940003)
+    _run(bot_module.trip_command(update, FakeContext()))
+
+    assert "/trip group ke liye hai" in update.message.replies[0][0]
+
+
+def test_trip_command_in_group_shows_summary(monkeypatch):
+    monkeypatch.setattr(
+        bot_module,
+        "get_group_summary",
+        lambda chat_id: {"total": 2700, "count": 3, "payers": {"Riya": 1200, "Anant": 500, "Papa": 1000}},
+    )
+
+    update = FakeUpdate("/trip", user_id=940004, chat_type="group")
+    _run(bot_module.trip_command(update, FakeContext()))
+
+    text = update.message.replies[0][0]
+    assert "2,700.00" in text
+    assert "Anant" in text and "Riya" in text
+
+
+def test_stop_and_resume_toggle_greetings(monkeypatch):
+    calls = []
+    monkeypatch.setattr(
+        bot_module, "set_greetings_enabled", lambda telegram_id, enabled: calls.append((telegram_id, enabled)) or True
+    )
+
+    stop_update = FakeUpdate("/stop", user_id=940005)
+    _run(bot_module.stop_command(stop_update, FakeContext()))
+    resume_update = FakeUpdate("/resume", user_id=940005)
+    _run(bot_module.resume_command(resume_update, FakeContext()))
+
+    assert calls == [(940005, False), (940005, True)]

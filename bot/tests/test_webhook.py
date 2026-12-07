@@ -107,3 +107,56 @@ def test_health_works_without_render_commit(monkeypatch):
     payload = _run(webhook.health_check())
 
     assert payload["commit"] == "local"
+
+def test_greet_rejects_wrong_secret(monkeypatch):
+    monkeypatch.setattr(webhook, "application", FakeApplication())
+    monkeypatch.setenv("GREET_SECRET", "g-secret")
+    monkeypatch.delenv("WEBHOOK_SECRET", raising=False)
+
+    response = _run(webhook.send_greetings(FakeRequest(headers={"X-Greet-Secret": "wrong"})))
+
+    assert response.status_code == 403
+
+
+def test_greet_runs_scheduler(monkeypatch):
+    class App:
+        bot = object()
+
+    monkeypatch.setattr(webhook, "application", App())
+    monkeypatch.setenv("GREET_SECRET", "g-secret")
+
+    async def _fake_scheduler(bot):
+        return {"slot": "morning", "sent": 2}
+
+    monkeypatch.setattr(webhook, "send_due_greetings", _fake_scheduler)
+
+    result = _run(webhook.send_greetings(FakeRequest(headers={"X-Greet-Secret": "g-secret"})))
+
+    assert result["sent"] == 2
+
+
+def test_greet_returns_503_when_bot_not_ready(monkeypatch):
+    monkeypatch.setattr(webhook, "application", None)
+    monkeypatch.setenv("GREET_SECRET", "g-secret")
+
+    response = _run(webhook.send_greetings(FakeRequest(headers={"X-Greet-Secret": "g-secret"})))
+
+    assert response.status_code == 503
+
+
+def test_greet_falls_back_to_webhook_secret(monkeypatch):
+    class App:
+        bot = object()
+
+    monkeypatch.setattr(webhook, "application", App())
+    monkeypatch.delenv("GREET_SECRET", raising=False)
+    monkeypatch.setenv("WEBHOOK_SECRET", "same-secret")
+
+    async def _fake_scheduler(bot):
+        return {"slot": "evening", "sent": 1}
+
+    monkeypatch.setattr(webhook, "send_due_greetings", _fake_scheduler)
+
+    result = _run(webhook.send_greetings(FakeRequest(headers={"X-Greet-Secret": "same-secret"})))
+
+    assert result["sent"] == 1

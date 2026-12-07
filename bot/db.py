@@ -68,9 +68,15 @@ def init_local_db():
             note TEXT,
             description TEXT,
             created_at TEXT,
-            deleted_at TEXT
+            deleted_at TEXT,
+            chat_id TEXT
         )
     ''')
+    # Purani local DB file me chat_id column nahi hota - add kar do.
+    try:
+        cursor.execute("ALTER TABLE transactions ADD COLUMN chat_id TEXT")
+    except sqlite3.OperationalError:
+        pass
     conn.commit()
     conn.close()
 
@@ -96,6 +102,40 @@ def read_error_warning(max_age_seconds: int = 300) -> str:
     if _last_read_error["at"] and time.time() - _last_read_error["at"] < max_age_seconds:
         return f"Supabase read fail hua: {_last_read_error['message'][:160]}"
     return ""
+
+
+_schema_cols: dict[tuple[str, str], dict] = {}
+
+
+def has_column(table: str, column: str, force: bool = False) -> bool:
+    """Kisi bhi table/column ka existence (5 min cache) — migration ke bina chalne ke liye."""
+    if not supabase:
+        return False
+    key = (table, column)
+    state = _schema_cols.setdefault(key, {"value": None, "checked_at": 0.0})
+    now = time.time()
+    if not force and state["value"] is not None and now - state["checked_at"] < 300:
+        return state["value"]
+    try:
+        supabase.table(table).select(column).limit(1).execute()
+        ok = True
+    except Exception as e:
+        if "42703" in str(e) or column in str(e):
+            logger.error("%s.%s column missing. SQL: ALTER TABLE public.%s ADD COLUMN IF NOT EXISTS %s;", table, column, table, column)
+            ok = False
+        else:
+            # Network/transient: column maan lo, warna galat branch chal jayegi.
+            return True
+    state.update(value=ok, checked_at=now)
+    return ok
+
+
+def has_transaction_chat_id(force: bool = False) -> bool:
+    return has_column("transactions", "chat_id", force)
+
+
+def has_greeting_columns(force: bool = False) -> bool:
+    return has_column("users", "last_greeting", force) and has_column("users", "greetings_enabled", force)
 
 
 def has_deleted_at_column(force: bool = False) -> bool:
@@ -190,6 +230,11 @@ def save_transaction(user_id: str, tx_data: dict) -> dict:
         "created_at": now_str
     }
 
+    # Group (trip) entry: konsa group is expense ko track kar raha hai.
+    chat_id = str(tx_data.get("chat_id") or "").strip()
+    if chat_id and has_transaction_chat_id():
+        new_tx["chat_id"] = chat_id
+
     if supabase:
         try:
             res = supabase.table("transactions").insert(new_tx).execute()
@@ -208,9 +253,9 @@ def save_transaction(user_id: str, tx_data: dict) -> dict:
     conn = sqlite3.connect(DB_FILE)
     cursor = conn.cursor()
     cursor.execute(
-        '''INSERT INTO transactions (id, user_id, amount, currency, category, transaction_type, person, note, description, created_at, deleted_at)
-           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)''',
-        (tx_id, user_id, new_tx["amount"], new_tx["currency"], new_tx["category"], new_tx["transaction_type"], person, note, desc, now_str, None)
+        '''INSERT INTO transactions (id, user_id, amount, currency, category, transaction_type, person, note, description, created_at, deleted_at, chat_id)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)''',
+        (tx_id, user_id, new_tx["amount"], new_tx["currency"], new_tx["category"], new_tx["transaction_type"], person, note, desc, now_str, None, new_tx.get("chat_id"))
     )
     conn.commit()
     conn.close()
@@ -414,3 +459,147 @@ def get_transactions_in_range(user_id: str, start_iso: str, end_iso: str) -> lis
         })
     return txs
 
+# ------------------------------------------------------- group / trip ledger
+def _user_name(user_id: str) -> str:
+    """user_id se naam (group ledger me kisne diya, dikhane ke liye)."""
+    if supabase:
+        try:
+            res = supabase.table("users").select("name").eq("id", user_id).limit(1).execute()
+            if res.data:
+                return res.data[0].get("name") or "Member"
+        except Exception as e:
+            logger.warning("user name lookup failed (%s)", e)
+    conn = sqlite3.connect(DB_FILE)
+    cursor = conn.cursor()
+    cursor.execute("SELECT name FROM users WHERE id = ?", (user_id,))
+    row = cursor.fetchone()
+    conn.close()
+    return (row[0] if row and row[0] else "Member")
+
+
+def get_group_transactions(chat_id: str) -> list[dict]:
+    """Ek group (trip) ke saare active entries."""
+    if not chat_id:
+        return []
+    if supabase:
+        try:
+            q = supabase.table("transactions").select("*").eq("chat_id", str(chat_id))
+            if has_deleted_at_column():
+                q = q.is_("deleted_at", "null")
+            res = q.order("created_at", desc=True).execute()
+            return res.data or []
+        except Exception as e:
+            _record_read_error(e)
+            logger.warning("Supabase get_group_transactions failed (%s)", e)
+
+    conn = sqlite3.connect(DB_FILE)
+    cursor = conn.cursor()
+    try:
+        cursor.execute(
+            "SELECT id, user_id, amount, category, transaction_type, description, created_at "
+            "FROM transactions WHERE chat_id = ? AND deleted_at IS NULL ORDER BY created_at DESC",
+            (str(chat_id),),
+        )
+        rows = cursor.fetchall()
+    except sqlite3.OperationalError:
+        rows = []
+    conn.close()
+    return [
+        {
+            "id": r[0], "user_id": r[1], "amount": r[2], "category": r[3],
+            "transaction_type": r[4], "description": r[5], "created_at": r[6],
+        }
+        for r in rows
+    ]
+
+
+def get_group_summary(chat_id: str) -> dict:
+    """Trip ka total, kitne entries, aur kisne kitna diya."""
+    txs = get_group_transactions(chat_id)
+    expenses = [t for t in txs if (t.get("transaction_type") or "expense") == "expense"]
+
+    total = 0.0
+    by_payer: dict[str, float] = {}
+    for tx in expenses:
+        amount = float(tx.get("amount") or 0)
+        total += amount
+        payer = tx.get("user_id") or "unknown"
+        by_payer[payer] = by_payer.get(payer, 0.0) + amount
+
+    names: dict[str, str] = {}
+    payers: dict[str, float] = {}
+    for user_id, amount in by_payer.items():
+        if user_id not in names:
+            names[user_id] = _user_name(user_id)
+        name = names[user_id]
+        payers[name] = payers.get(name, 0.0) + amount
+
+    return {
+        "total": round(total, 2),
+        "count": len(expenses),
+        "payers": payers,
+    }
+
+
+# ---------------------------------------------------------------- greetings
+def get_greeting_users() -> list[dict]:
+    """Greeting bhejne ke liye users. Columns missing ho to khaali list + log."""
+    if supabase:
+        try:
+            res = (
+                supabase.table("users")
+                .select("id, telegram_id, name, last_greeting, greetings_enabled")
+                .execute()
+            )
+            return res.data or []
+        except Exception as e:
+            _record_read_error(e)
+            logger.error(
+                "users greeting columns missing (%s). SQL: ALTER TABLE public.users "
+                "ADD COLUMN IF NOT EXISTS last_greeting date; ALTER TABLE public.users "
+                "ADD COLUMN IF NOT EXISTS greetings_enabled boolean NOT NULL DEFAULT true;",
+                e,
+            )
+            return []
+
+    conn = sqlite3.connect(DB_FILE)
+    cursor = conn.cursor()
+    try:
+        cursor.execute("SELECT id, telegram_id, name FROM users")
+        rows = cursor.fetchall()
+    except sqlite3.OperationalError:
+        rows = []
+    conn.close()
+    return [
+        {"id": r[0], "telegram_id": r[1], "name": r[2], "last_greeting": None, "greetings_enabled": True}
+        for r in rows
+    ]
+
+
+def mark_greeted(user_id: str, day_iso: str) -> bool:
+    """Aaj ki greeting bhej di - dobara na jaye."""
+    if not user_id or not supabase:
+        return False
+    try:
+        supabase.table("users").update({"last_greeting": day_iso}).eq("id", user_id).execute()
+        return True
+    except Exception as e:
+        logger.warning("mark_greeted failed (%s)", e)
+        return False
+
+
+def set_greetings_enabled(telegram_id: int, enabled: bool) -> bool:
+    """User /stop ya /resume dabaye to ye flag badalta hai."""
+    if not supabase:
+        return False
+    try:
+        res = (
+            supabase.table("users")
+            .update({"greetings_enabled": bool(enabled)})
+            .eq("telegram_id", telegram_id)
+            .execute()
+        )
+        return bool(res.data)
+    except Exception as e:
+        logger.warning("set_greetings_enabled failed (%s)", e)
+        return False

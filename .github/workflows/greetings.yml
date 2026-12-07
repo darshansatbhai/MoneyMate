@@ -1,0 +1,25 @@
+name: Greetings
+
+# Render free instance idle me so jata hai, isliye greeting app ke andar ke cron se
+# nahi, is GitHub Actions schedule se bhejti hai. Ye request service ko jaga deti hai.
+on:
+  schedule:
+    - cron: "*/30 * * * *"
+  workflow_dispatch:
+
+jobs:
+  greet:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Ping /greet
+        env:
+          BASE_URL: ${{ vars.MONEYMATE_URL }}
+          GREET_SECRET: ${{ secrets.GREET_SECRET }}
+        run: |
+          set -euo pipefail
+          if [ -z "${GREET_SECRET:-}" ]; then
+            echo "GREET_SECRET secret missing - Settings > Secrets and variables > Actions me daalo."
+            exit 1
+          fi
+          URL="${BASE_URL:-https://moneymate-fw7n.onrender.com}"
+          curl -fsS --retry 3 --retry-delay 10 --max-time 90             -X POST "$URL/greet"             -H "X-Greet-Secret: ${GREET_SECRET}"             -H "Content-Type: application/json"
