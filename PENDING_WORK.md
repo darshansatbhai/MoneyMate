@@ -55,3 +55,32 @@ From user's feature wishlist:
 ## Notes
 - PDF export already available from dashboard; Telegram PDF send is an enhancement, not new feature.
 - User will discuss feature priority before starting Section B.
+
+---
+
+## Section C — Repo hygiene (done, 2026-12-02)
+
+Review feedback (Aribase score 32/F) ke against jo safe infra kaam hua:
+
+- `bot/requirements.txt` ab **pinned** hai (python-telegram-bot 22.8, supabase 2.34.1,
+  google-genai 2.28.0, fastapi, uvicorn, playwright, pydantic, tzdata). Purane `>=`
+  ranges me httpx conflict tha (PTB 21.4 -> httpx 0.27, google-genai -> >=0.28.1,
+  supabase 2.7.4 -> <0.28), isliye fresh install hi fail hota tha.
+- `bot/requirements-dev.txt`: pytest 9.2.0, pytest-cov 7.1.0, ruff 0.17.6.
+- `bot/pyproject.toml`: ruff (E/F/I), pytest `testpaths`, coverage floor 50%
+  (abhi 67.5%).
+- `bot/tests/conftest.py`: dummy env values, isliye tests bina kisi key ke chalte hain.
+- Naye tests: `test_bot_handlers.py` (17) aur `test_webhook.py` (5) — sab mocked.
+  Suite ab **77 tests**.
+- CI: `.github/workflows/ci.yml` (push to main + har PR) — bot: ruff + pytest --cov;
+  dashboard: `npm ci` + lint + build (dummy env values).
+- `.env.example` dono jagah complete: bot me WEBHOOK_URL/WEBHOOK_SECRET bhi,
+  dashboard me server-side SUPABASE_URL/SERVICE_KEY bhi.
+- README me "Project type" line (Python bot + Next.js app, infra nahi) aur
+  "Getting started (fresh clone)" + tests section.
+- Dashboard ke 11 ESLint errors behaviour-safe theek kiye (JSX try/catch se bahar,
+  `any` -> typed shapes, targeted hook disable). Warnings 5 bachi hain (img/exhaustive-deps).
+
+**Baaki (aapke liye):** git history me purana Telegram token milega (`bot/.env`,
+commits `503e89b`, `ec9e0fa`) — @BotFather se token revoke karke naya lagao.
+History rewrite (BFG/filter-repo + force push) destructive hai, isliye nahi kiya.

@@ -10,11 +10,13 @@ WEBHOOK_URL set na ho to bot khud polling mode me chal jata hai, isliye bina
 webhook ke bhi Render par kaam karta hai.
 """
 
-import os
 import logging
+import os
 from contextlib import asynccontextmanager
+
 from fastapi import FastAPI, Request, Response
 from telegram import Update
+
 from bot import get_application
 from db import storage_status, supabase_host
 

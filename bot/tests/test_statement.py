@@ -8,11 +8,11 @@ nahi chalta, isliye ye fast hai.
 
 import os
 import sys
-import pytest
 from datetime import datetime
 
 sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), "..")))
-from statement_service import format_inr, get_statement_date_range, build_statement_html, KOLKATA_TZ
+from statement_service import KOLKATA_TZ, build_statement_html, format_inr, get_statement_date_range
+
 
 def test_format_inr():
     assert format_inr(0) == "₹0"

@@ -8,12 +8,11 @@ hai ki amount, type aur category sahi nikle. Chalane ke liye:
 
 import os
 import sys
-import pytest
 from datetime import datetime
 from zoneinfo import ZoneInfo
 
 sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), "..")))
-from parser import parse_expense_text, ParsedTransaction
+from parser import ParsedTransaction, parse_expense_text
 
 KOLKATA_TZ = ZoneInfo("Asia/Kolkata")
 

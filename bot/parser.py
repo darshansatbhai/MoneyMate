@@ -8,15 +8,17 @@ Gemini fail ho jaye ya key na ho to hinglish_engine.py ka rule-based parser
 turant sambhal leta hai — bot kabhi band nahi hota.
 """
 
-import os
-import re
 import json
 import logging
+import os
+from typing import Optional
+
+from dotenv import load_dotenv
 from google import genai
 from google.genai import types
 from pydantic import BaseModel, Field
-from typing import Optional
-from dotenv import load_dotenv
+
+from hinglish_engine import explicit_date_numbers, parse_hinglish_message
 
 load_dotenv()
 
@@ -98,7 +100,7 @@ def guess_category(text: str) -> str:
             return cat
     return "Other"
 
-from hinglish_engine import parse_hinglish_message, explicit_date_numbers
+
 
 def fallback_regex_parser(text: str, current_time_str: str = "") -> list[ParsedTransaction]:
     """Deterministic, resilient parser powered by the dedicated HinglishEngine."""

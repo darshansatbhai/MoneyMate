@@ -10,26 +10,38 @@ webhook.py isi file ka get_application() use karta hai, isliye dono jagah
 same handlers chalte hain.
 """
 
-import os
+import asyncio
 import html
 import io
-import re
 import logging
-import asyncio
+import os
+import re
 from datetime import datetime
+
 from dotenv import load_dotenv
-from telegram import Update, InlineKeyboardButton, InlineKeyboardMarkup
+from telegram import InlineKeyboardButton, InlineKeyboardMarkup, Update
 from telegram.ext import (
-    Application, CommandHandler, MessageHandler, CallbackQueryHandler,
-    filters, ContextTypes, ConversationHandler
+    Application,
+    CallbackQueryHandler,
+    CommandHandler,
+    ContextTypes,
+    ConversationHandler,
+    MessageHandler,
+    filters,
 )
 
 from db import (
-    upsert_user, save_transaction, get_active_udhaar_transactions,
-    soft_delete_latest_transaction, get_month_expense_summary, get_now_ist, KOLKATA_TZ,
-    storage_warning, read_error_warning
+    KOLKATA_TZ,
+    get_active_udhaar_transactions,
+    get_month_expense_summary,
+    get_now_ist,
+    read_error_warning,
+    save_transaction,
+    soft_delete_latest_transaction,
+    storage_warning,
+    upsert_user,
 )
-from parser import parse_expense_text, ParsedTransaction
+from parser import parse_expense_text
 from statement_service import generate_statement_image_for_user
 
 load_dotenv()
@@ -294,7 +306,7 @@ async def send_statement(message_obj, telegram_id: int, range_type: str = "week"
                 )
                 return
             await wait_msg.edit_text(
-                f"❌ <b>Is range me koi entry nahi mili.</b>\nKoi doosri range select karke dekhein:" + warn_tail,
+                "❌ <b>Is range me koi entry nahi mili.</b>\nKoi doosri range select karke dekhein:" + warn_tail,
                 parse_mode="HTML",
                 reply_markup=keyboard
             )

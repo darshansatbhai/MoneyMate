@@ -1,0 +1,400 @@
+"""bot/tests/test_bot_handlers.py — bot.py ke handlers ke tests (no network).
+
+Sab kuch mock hai: Telegram message objects fake hain aur db/parser functions
+monkeypatch se replace hote hain, isliye ye tests offline chalte hain.
+"""
+
+import asyncio
+import os
+import sys
+
+sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), "..")))
+
+import bot as bot_module
+from parser import ParsedTransaction
+
+
+# --------------------------------------------------------------------- fakes
+class FakeMessage:
+    def __init__(self, text=""):
+        self.text = text
+        self.replies = []
+        self.edits = []
+        self.photos = []
+        self.documents = []
+        self.deleted = False
+
+    async def reply_html(self, text, **kwargs):
+        self.replies.append((text, kwargs))
+        return self
+
+    async def reply_text(self, text, **kwargs):
+        self.replies.append((text, kwargs))
+        return self
+
+    async def edit_text(self, text, **kwargs):
+        self.edits.append((text, kwargs))
+        return self
+
+    async def reply_photo(self, **kwargs):
+        self.photos.append(kwargs)
+        return self
+
+    async def reply_document(self, **kwargs):
+        self.documents.append(kwargs)
+        return self
+
+    async def delete(self):
+        self.deleted = True
+
+
+class FakeUser:
+    def __init__(self, user_id=42, name="Test User"):
+        self.id = user_id
+        self.full_name = name
+
+    def mention_html(self):
+        return "Test"
+
+
+class FakeUpdate:
+    def __init__(self, text="", user_id=42):
+        self.message = FakeMessage(text)
+        self.effective_user = FakeUser(user_id)
+        self.callback_query = None
+
+
+class FakeQuery:
+    def __init__(self, data, message=None):
+        self.data = data
+        self.message = message or FakeMessage()
+        self.answered = False
+        self.edits = []
+
+    async def answer(self):
+        self.answered = True
+
+    async def edit_message_text(self, text, **kwargs):
+        self.edits.append((text, kwargs))
+
+
+class FakeContext:
+    def __init__(self, args=None):
+        self.user_data = {}
+        self.args = args or []
+
+
+def _run(coro):
+    return asyncio.run(coro)
+
+
+# ------------------------------------------------------------------ helpers
+def _patch_user(monkeypatch, user=None):
+    monkeypatch.setattr(bot_module, "upsert_user", lambda *a, **k: user or {"id": "user-1", "name": "Test"})
+
+
+def _patch_db_write(monkeypatch):
+    saved = []
+    monkeypatch.setattr(bot_module, "save_transaction", lambda uid, data: saved.append((uid, data)) or {"id": "tx-1"})
+    return saved
+
+
+# --------------------------------------------------------------- rate limit
+def test_rate_limit_allows_twenty_messages_then_blocks():
+    user_id = 900001
+    bot_module.user_message_times.pop(user_id, None)
+    assert all(bot_module.check_rate_limit(user_id) for _ in range(20))
+    assert bot_module.check_rate_limit(user_id) is False
+
+
+# ------------------------------------------------------------- /start, menu
+def test_start_creates_user_and_sends_menu(monkeypatch):
+    _patch_user(monkeypatch)
+    update = FakeUpdate()
+    state = _run(bot_module.start(update, FakeContext()))
+
+    assert state == bot_module.ConversationHandler.END
+    assert len(update.message.replies) == 1
+    text, kwargs = update.message.replies[0]
+    assert "Namaste" in text and "MoneyMate" in text
+    # 4-row menu (Add Expense/Income, Split/Who Owes, Report/Statement, Undo)
+    assert len(kwargs["reply_markup"].inline_keyboard) == 4
+
+
+def test_post_action_keyboard_keeps_labels_short():
+    """Teen lambe buttons ek row me cut ho rahe the — ab 2 rows, chhote labels."""
+    rows = bot_module.get_post_action_keyboard().inline_keyboard
+    assert len(rows) == 2
+    labels = [b.text for row in rows for b in row]
+    assert "📊 Report" in labels
+    assert all(len(label) <= 16 for label in labels)
+
+
+# ------------------------------------------------------------- udhaar ledger
+def test_calculate_owed_balances_and_escapes_names(monkeypatch):
+    _patch_user(monkeypatch)
+    txs = [
+        {"person": "rahul", "amount": 500.0, "transaction_type": "lent"},
+        {"person": "rahul", "amount": 200.0, "transaction_type": "settle_received"},
+        {"person": "Anil & Co", "amount": 300.0, "transaction_type": "borrowed"},
+    ]
+    monkeypatch.setattr(bot_module, "get_active_udhaar_transactions", lambda uid: txs)
+
+    msg = _run(bot_module.calculate_owed(42))
+
+    assert "Rahul" in msg
+    assert "₹300.00" in msg  # 500 - 200
+    # HTML parse_mode me & escape hona chahiye warna Telegram reject karta hai.
+    assert "Anil &amp; Co" in msg
+
+
+def test_calculate_owed_all_settled(monkeypatch):
+    _patch_user(monkeypatch)
+    monkeypatch.setattr(bot_module, "get_active_udhaar_transactions", lambda uid: [])
+    assert "settled up" in _run(bot_module.calculate_owed(42))
+
+
+def test_calculate_owed_without_user(monkeypatch):
+    monkeypatch.setattr(bot_module, "upsert_user", lambda *a, **k: None)
+    assert _run(bot_module.calculate_owed(42)) == "User not found."
+
+
+# -------------------------------------------------------------------- undo
+def test_perform_undo_blocks_when_column_missing(monkeypatch):
+    """deleted_at column na ho to entry permanently delete na ho — sirf bataye."""
+    _patch_user(monkeypatch)
+    monkeypatch.setattr(
+        bot_module, "soft_delete_latest_transaction", lambda uid: {"blocked": True}
+    )
+
+    msg = _run(bot_module.perform_undo(42))
+
+    assert "Undo nahi kiya gaya" in msg
+    assert "deleted_at" in msg
+    assert "permanently delete nahi" in msg
+
+
+def test_perform_undo_nothing_to_undo(monkeypatch):
+    _patch_user(monkeypatch)
+    monkeypatch.setattr(bot_module, "soft_delete_latest_transaction", lambda uid: None)
+    assert _run(bot_module.perform_undo(42)) == "Nothing to undo."
+
+
+def test_perform_undo_escapes_description(monkeypatch):
+    _patch_user(monkeypatch)
+    monkeypatch.setattr(
+        bot_module,
+        "soft_delete_latest_transaction",
+        lambda uid: {"id": "tx-1", "amount": 120.5, "category": "Food", "description": "chai <b>"},
+    )
+
+    msg = _run(bot_module.perform_undo(42))
+
+    assert "Undone" in msg and "₹120.50" in msg
+    assert "chai &lt;b&gt;" in msg
+
+
+# ------------------------------------------------------------------ report
+def test_send_report_shows_total_and_top_categories(monkeypatch):
+    _patch_user(monkeypatch)
+    monkeypatch.setattr(
+        bot_module,
+        "get_month_expense_summary",
+        lambda uid: (1234.5, [("Food", 800.0), ("Travel", 434.5)]),
+    )
+    monkeypatch.setattr(bot_module, "storage_warning", lambda: "")
+
+    msg = FakeMessage()
+    _run(bot_module.send_report(msg, 42, "Test"))
+
+    text = msg.replies[0][0]
+    assert "₹1234.50" in text
+    assert "Food: ₹800.00" in text
+    assert "Travel: ₹434.50" in text
+
+
+def test_send_report_appends_storage_warning(monkeypatch):
+    _patch_user(monkeypatch)
+    monkeypatch.setattr(bot_module, "get_month_expense_summary", lambda uid: (0.0, []))
+    monkeypatch.setattr(bot_module, "storage_warning", lambda: "⚠️ SQLite fallback chal raha hai")
+
+    msg = FakeMessage()
+    _run(bot_module.send_report(msg, 42, "Test"))
+
+    assert "SQLite fallback" in msg.replies[0][0]
+
+
+# -------------------------------------------------------------- text handler
+def test_handle_text_greeting_does_not_touch_db(monkeypatch):
+    def _boom(*a, **k):
+        raise AssertionError("greeting par DB call nahi hona chahiye")
+
+    monkeypatch.setattr(bot_module, "upsert_user", _boom)
+
+    update = FakeUpdate("hello", user_id=910001)
+    state = _run(bot_module.handle_text(update, FakeContext()))
+
+    assert state == bot_module.ConversationHandler.END
+    assert "Namaste! Main MoneyMate hoon" in update.message.replies[0][0]
+
+
+def test_handle_text_saves_parsed_transaction(monkeypatch):
+    _patch_user(monkeypatch)
+    saved = _patch_db_write(monkeypatch)
+    monkeypatch.setattr(
+        bot_module,
+        "parse_expense_text",
+        lambda text, now: [
+            ParsedTransaction(intent="expense", amount=100, category="Travel", note="petrol")
+        ],
+    )
+
+    update = FakeUpdate("100 ka petrol", user_id=910002)
+    state = _run(bot_module.handle_text(update, FakeContext()))
+
+    assert state == bot_module.ConversationHandler.END
+    assert len(saved) == 1
+    uid, tx_data = saved[0]
+    assert uid == "user-1"
+    assert tx_data["amount"] == 100
+    assert tx_data["transaction_type"] == "expense"
+    assert "₹100" in update.message.edits[-1][0]
+
+
+def test_handle_text_saves_multiple_entries(monkeypatch):
+    _patch_user(monkeypatch)
+    saved = _patch_db_write(monkeypatch)
+    monkeypatch.setattr(
+        bot_module,
+        "parse_expense_text",
+        lambda text, now: [
+            ParsedTransaction(intent="expense", amount=100, category="Travel"),
+            ParsedTransaction(intent="expense", amount=200, category="Food"),
+        ],
+    )
+
+    update = FakeUpdate("100 petrol aur 200 coffee", user_id=910003)
+    _run(bot_module.handle_text(update, FakeContext()))
+
+    assert [tx["amount"] for _, tx in saved] == [100, 200]
+    assert "Saved 2 entries" in update.message.edits[-1][0]
+
+
+def test_handle_text_reports_when_no_amount_found(monkeypatch):
+    _patch_user(monkeypatch)
+    monkeypatch.setattr(bot_module, "parse_expense_text", lambda text, now: [])
+
+    update = FakeUpdate("bina amount ke kuch likha", user_id=910004)
+    _run(bot_module.handle_text(update, FakeContext()))
+
+    assert "Koi kharcha ya amount nahi mila" in update.message.edits[-1][0]
+
+
+def test_handle_text_asks_clarification_and_remembers_text(monkeypatch):
+    _patch_user(monkeypatch)
+    monkeypatch.setattr(
+        bot_module,
+        "parse_expense_text",
+        lambda text, now: [
+            ParsedTransaction(
+                intent="expense",
+                amount=0,
+                category="Other",
+                needs_clarification=True,
+                question="Kitne ka kharcha hua?",
+            )
+        ],
+    )
+
+    context = FakeContext()
+    update = FakeUpdate("kal kuch kharida", user_id=910005)
+    state = _run(bot_module.handle_text(update, context))
+
+    assert state == bot_module.WAITING_FOR_INPUT
+    assert "Kitne ka kharcha hua?" in update.message.edits[-1][0]
+    assert context.user_data["needs_clarification"] is True
+    assert context.user_data["pending_text"] == "kal kuch kharida"
+
+
+# --------------------------------------------------------------- statements
+def test_send_statement_reports_read_failure_instead_of_empty(monkeypatch):
+    """Supabase read fail ho to 'koi entry nahi mili' jhooth na bole."""
+    _patch_user(monkeypatch)
+
+    async def _no_image(uid, range_type):
+        return None, "", 0
+
+    monkeypatch.setattr(bot_module, "generate_statement_image_for_user", _no_image)
+    monkeypatch.setattr(bot_module, "storage_warning", lambda: "")
+    monkeypatch.setattr(
+        bot_module, "read_error_warning", lambda: "Supabase read fail hua: connection reset"
+    )
+
+    msg = FakeMessage()
+    _run(bot_module.send_statement(msg, 42, range_type="week"))
+
+    text = msg.edits[-1][0]
+    assert "Database se data padha nahi ja saka" in text
+    assert "connection reset" in text
+
+
+def test_send_statement_sends_photo_when_data_exists(monkeypatch):
+    _patch_user(monkeypatch)
+
+    async def _image(uid, range_type):
+        return b"png-bytes", "<b>Summary</b>", 2
+
+    monkeypatch.setattr(bot_module, "generate_statement_image_for_user", _image)
+
+    msg = FakeMessage()
+    _run(bot_module.send_statement(msg, 42, range_type="prev_month"))
+
+    assert len(msg.photos) == 1
+    assert msg.photos[0]["caption"] == "<b>Summary</b>"
+
+
+def test_send_statement_as_document_uses_reply_document(monkeypatch):
+    _patch_user(monkeypatch)
+
+    async def _image(uid, range_type):
+        return b"png-bytes", "Summary", 1
+
+    monkeypatch.setattr(bot_module, "generate_statement_image_for_user", _image)
+
+    msg = FakeMessage()
+    _run(bot_module.send_statement(msg, 42, range_type="today", as_document=True))
+
+    assert len(msg.documents) == 1
+    assert msg.documents[0]["filename"] == "moneymate_statement_today.png"
+
+
+# ----------------------------------------------------------- button routing
+def test_button_add_expense_waits_for_input(monkeypatch):
+    _patch_user(monkeypatch)
+    update = FakeUpdate(user_id=910006)
+    query = FakeQuery("add_expense")
+    update.callback_query = query
+    context = FakeContext()
+
+    state = _run(bot_module.button_handler(update, context))
+
+    assert state == bot_module.WAITING_FOR_INPUT
+    assert context.user_data["action"] == "expense"
+    assert query.answered is True
+
+
+def test_button_report_calls_send_report(monkeypatch):
+    _patch_user(monkeypatch)
+    called = []
+
+    async def _fake_report(message_obj, telegram_id, name):
+        called.append((telegram_id, name))
+
+    monkeypatch.setattr(bot_module, "send_report", _fake_report)
+    update = FakeUpdate(user_id=910007)
+    update.callback_query = FakeQuery("report")
+
+    state = _run(bot_module.button_handler(update, FakeContext()))
+
+    assert state == bot_module.ConversationHandler.END
+    assert called == [(910007, "Test User")]

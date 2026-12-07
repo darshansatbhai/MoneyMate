@@ -6,21 +6,21 @@ Playwright (headless Chromium) us HTML ka screenshot leta hai -> Telegram ko
 PNG jata hai. Yahan koi AI nahi hai, sab calculation deterministic hai.
 """
 
+import base64
+import html
+import logging
 import os
 import re
-import html
-import base64
-import logging
 from datetime import datetime, timedelta
-from typing import Optional, Tuple, Dict, Any, List
-from zoneinfo import ZoneInfo
-from playwright.async_api import async_playwright, Browser
+from typing import Any, Dict, Optional, Tuple
+
+from playwright.async_api import Browser, async_playwright
 
 from db import (
     KOLKATA_TZ,
+    get_active_udhaar_transactions,
     get_now_ist,
     get_transactions_in_range,
-    get_active_udhaar_transactions,
 )
 
 logger = logging.getLogger(__name__)

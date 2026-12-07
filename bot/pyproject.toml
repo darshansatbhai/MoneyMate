@@ -1,0 +1,31 @@
+# bot/pyproject.toml — Tooling config (lint + tests + coverage).
+# Runtime dependencies bot/requirements.txt me hain, yahan nahi.
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-q"
+
+[tool.ruff]
+target-version = "py312"
+line-length = 120
+# Generated/local artefacts ko lint na karo.
+extend-exclude = ["scripts", "seed_demo_data.py", "moneymate_local.db"]
+
+[tool.ruff.lint]
+# E/F: pyflakes + basic style, I: import order.
+select = ["E", "F", "I"]
+# Lamba Hinglish string/comment allowed hai.
+ignore = ["E501"]
+
+[tool.coverage.run]
+branch = false
+omit = [
+    "tests/*",
+    "scripts/*",
+    "seed_demo_data.py",
+    "test_render_statement.py",
+]
+
+[tool.coverage.report]
+# Modest floor: CI ko green rakhne ke liye, score game karne ke liye nahi.
+fail_under = 50

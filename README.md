@@ -60,6 +60,11 @@ bank statement and can be pulled out again as a full size document.
 
 Input is plain text only: the bot does not read voice notes, photos or PDFs.
 
+**Project type:** application code — a Python Telegram bot (`bot/` — FastAPI +
+python-telegram-bot + Gemini + Supabase) plus a Next.js web app (`dashboard/`).
+This repository is **not** infrastructure / IaC. The only deployment files are
+`Dockerfile` and `render.yaml`, used to host the bot itself.
+
 <div align="center">
 
 <img src="docs/screenshots/bot-chat-flow.png" alt="MoneyMate bot chat flow" width="720" />
@@ -156,14 +161,18 @@ MoneyMate/
 
 ---
 
-## Getting started
+## Getting started (fresh clone)
+
+**Prerequisites:** Python 3.12, Node.js 22 (or 20.9+), a Telegram bot token from
+[@BotFather](https://t.me/BotFather), a Gemini API key and a Supabase project with
+the `transactions` table (including the `deleted_at timestamptz` column).
 
 ### 1. Bot backend
 
 ```bash
 cd bot
 python -m venv .venv
-source .venv/Scripts/activate     # Windows: .venv\Scripts\activate
+source .venv/bin/activate         # Windows: .venv\Scripts\activate
 pip install -r requirements.txt
 playwright install chromium
 cp .env.example .env              # then fill in real values
@@ -176,24 +185,52 @@ For local polling without a public webhook, run `python bot.py`.
 
 ```bash
 cd dashboard
-npm install
+cp .env.example .env.local        # then fill in real values
+npm ci
 npm run dev
 ```
 
 Open <http://localhost:3000>.
 
+### 3. Tests and lint
+
+```bash
+cd bot
+pip install -r requirements-dev.txt
+pytest                 # test suite
+ruff check .           # lint
+pytest --cov           # coverage (threshold 50%, see pyproject.toml)
+```
+
+The suite never calls Telegram, Gemini or Supabase. `tests/conftest.py` sets dummy
+env values, `test_parser.py` patches `parser_module.client`, and `test_db.py`
+replaces `db.supabase` with a fake client, so no API key is needed to run the tests.
+`bot.py` handlers and `webhook.py` routes are covered with fake Telegram/HTTP
+objects (`test_bot_handlers.py`, `test_webhook.py`).
+
+For the dashboard: `cd dashboard && npm run lint && npm run build`.
+
+GitHub Actions runs the same commands on every push to `main` and every pull
+request (`.github/workflows/ci.yml`).
+
 ---
 
 ## Configuration
 
-Documented in `bot/.env.example`. Real values are never committed.
+Documented in `bot/.env.example` and `dashboard/.env.example`. Real values are
+never committed (`.gitignore` ignores every `.env` file, including `.env.local`).
 
 | Variable | Used by | Purpose |
 | --- | --- | --- |
 | `TELEGRAM_BOT_TOKEN` | bot | Bot authentication |
 | `GEMINI_API_KEY` | bot | AI transaction parsing |
-| `SUPABASE_URL` | bot, dashboard | Supabase project URL |
-| `SUPABASE_SERVICE_KEY` | bot, dashboard | Server-side DB access (never expose) |
+| `SUPABASE_URL` | bot, dashboard (server) | Supabase project URL |
+| `SUPABASE_SERVICE_KEY` | bot, dashboard (server) | Server-side DB access (never expose) |
+| `WEBHOOK_URL` | bot (production) | Public `/telegram` URL; empty means polling mode |
+| `WEBHOOK_SECRET` | bot (production) | Secret Telegram must send with each update (else 403) |
+| `RENDER_GIT_COMMIT` | bot (production) | Set by Render; shown by `/health` |
+| `NEXT_PUBLIC_SUPABASE_URL` | dashboard (browser) | Supabase URL used by the client |
+| `NEXT_PUBLIC_SUPABASE_ANON_KEY` | dashboard (browser) | Anon key for the client (RLS applies) |
 
 ---
 

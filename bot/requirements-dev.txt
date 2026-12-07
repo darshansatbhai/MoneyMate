@@ -1,0 +1,6 @@
+# bot/requirements-dev.txt — Sirf tests, lint aur coverage ke liye.
+# Install: pip install -r requirements-dev.txt  (runtime deps isme include hain)
+-r requirements.txt
+pytest==9.2.0
+pytest-cov==7.1.0
+ruff==0.17.6

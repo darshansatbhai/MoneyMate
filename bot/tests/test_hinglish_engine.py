@@ -8,22 +8,11 @@ internet chahiye na GEMINI_API_KEY.
 
 import os
 import sys
-import pytest
-from datetime import datetime, timedelta
-from zoneinfo import ZoneInfo
+from datetime import datetime
 
 sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), "..")))
-from hinglish_engine import (
-    parse_hinglish_message,
-    normalize_hinglish_text,
-    detect_split_bill,
-    detect_discount_and_tip,
-    extract_quantity_and_price,
-    classify_category,
-    detect_self_transfer,
-    explicit_date_numbers,
-    KOLKATA_TZ
-)
+from hinglish_engine import KOLKATA_TZ, explicit_date_numbers, parse_hinglish_message
+
 
 def test_hindi_spoken_numbers():
     res = parse_hinglish_message("dedh sau ki coffee")[0]
