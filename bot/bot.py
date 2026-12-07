@@ -41,7 +41,7 @@ from db import (
     storage_warning,
     upsert_user,
 )
-from parser import parse_expense_text
+from parser import generate_chat_reply, parse_expense_text
 from statement_service import generate_statement_image_for_user
 
 load_dotenv()
@@ -367,6 +367,19 @@ async def statement_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
             r_type = "prev_month"
     await send_statement(update.message, user.id, range_type=r_type, as_document=False)
 
+# Chhoti "hello / kaise ho yaar" type messages - inhe transaction samajhne ki zarurat nahi.
+GREETING_RE = re.compile(
+    r"\b(hello|hi|hey|namaste|pranam|hii|hlo|yo|kaise ho|kya haal|good morning|good evening|suprabhat)\b",
+    re.IGNORECASE,
+)
+
+
+def _is_greeting(text_lower: str) -> bool:
+    if len(text_lower.split()) > 5 or re.search(r"\d", text_lower):
+        return False
+    return bool(GREETING_RE.search(text_lower))
+
+
 async def handle_text(update: Update, context: ContextTypes.DEFAULT_TYPE) -> int:
     user = update.effective_user
     text = update.message.text
@@ -377,8 +390,7 @@ async def handle_text(update: Update, context: ContextTypes.DEFAULT_TYPE) -> int
         return ConversationHandler.END
 
     # Friendly greeting detection
-    greetings = ["hello", "hi", "hey", "namaste", "pranam", "hii", "hlo", "yo", "kaise ho", "kya haal"]
-    if text_lower in greetings:
+    if _is_greeting(text_lower):
         await update.message.reply_html(
             "👋 <b>Namaste! Main MoneyMate hoon.</b>\n\n"
             "Aap mujhe naturally apna kharcha ya udhaar likhkar bhej sakte hain, jaise:\n"
@@ -391,7 +403,10 @@ async def handle_text(update: Update, context: ContextTypes.DEFAULT_TYPE) -> int
         return ConversationHandler.END
 
     # Natural language statement request detection (if message does not contain transaction digits)
-    statement_keywords = ["statement", "hisaab", "hisab", "kharcha dikhao", "report image"]
+    statement_keywords = [
+        "statement", "hisaab", "hisab", "kharcha dikhao", "report image",
+        "kitna kharch", "kharch hua", "kharcha hua", "kitna bacha", "total kharch",
+    ]
     if any(kw in text_lower for kw in statement_keywords) and not re.search(r'\d+', text):
         r_type = "week"
         if "aaj" in text_lower or "today" in text_lower:
@@ -420,15 +435,20 @@ async def handle_text(update: Update, context: ContextTypes.DEFAULT_TYPE) -> int
         parsed_list = await asyncio.to_thread(parse_expense_text, text, current_time)
         
         if not parsed_list:
-            await wait_msg.edit_text(
-                "❌ <b>Koi kharcha ya amount nahi mila.</b>\n\n"
-                "Kripya amount ke saath likhein, jaise:\n"
-                "• <code>100 petrol</code>\n"
-                "• <code>1500 shoes</code>\n"
-                "• <code>Rahul ko 500 diye</code>\n"
-                "• <code>20 ki chai</code>",
-                parse_mode="HTML"
+            # Transaction nahi mila: seedha error dene ki jagah insaan ki tarah baat karo.
+            chat_reply = await asyncio.to_thread(
+                generate_chat_reply, text, current_time, user.full_name
             )
+            if chat_reply:
+                await wait_msg.edit_text(chat_reply)
+            else:
+                await wait_msg.edit_text(
+                    "Ye kharcha nahi laga 🙂\n\n"
+                    "Kuch likhna ho to amount ke saath bhejo — jaise <code>100 petrol</code> "
+                    "ya <code>20 ki chai</code>.\n"
+                    "Summary ke liye /report, statement card ke liye /statement.",
+                    parse_mode="HTML",
+                )
             return ConversationHandler.END
             
         for parsed in parsed_list:
@@ -480,7 +500,7 @@ async def handle_text(update: Update, context: ContextTypes.DEFAULT_TYPE) -> int
                     person_str = f" ({parsed.person})" if parsed.person else ""
                     label = f"{parsed.category}{note_str}{person_str}"
 
-                replies.append(f"{emoji} ₹{parsed.amount:g} · {label} · 🕒 {dt_str}")
+                replies.append(f"{emoji} ₹{parsed.amount:g} {label} — note kar liya · 🕒 {dt_str}")
 
             
             reply_text = "\n".join(replies)
@@ -488,7 +508,7 @@ async def handle_text(update: Update, context: ContextTypes.DEFAULT_TYPE) -> int
             if warn:
                 reply_text += f"\n\n{warn}"
             if len(parsed_list) > 1:
-                await wait_msg.edit_text(f"✅ Saved {len(parsed_list)} entries:\n\n{reply_text}", reply_markup=get_post_action_keyboard())
+                await wait_msg.edit_text(f"✅ {len(parsed_list)} entries note kar li:\n\n{reply_text}", reply_markup=get_post_action_keyboard())
             else:
                 await wait_msg.edit_text(f"✅ {reply_text}", reply_markup=get_post_action_keyboard())
         else:

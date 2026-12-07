@@ -84,3 +84,21 @@ Review feedback (Aribase score 32/F) ke against jo safe infra kaam hua:
 **Baaki (aapke liye):** git history me purana Telegram token milega (`bot/.env`,
 commits `503e89b`, `ec9e0fa`) — @BotFather se token revoke karke naya lagao.
 History rewrite (BFG/filter-repo + force push) destructive hai, isliye nahi kiya.
+
+---
+
+## Section D — Human-style replies (done, 2026-12-07)
+
+- `parser.py`: naya `generate_chat_reply()` (same `GEMINI_API_KEY`, `gemini-2.5-flash`,
+  short Hinglish persona, max 160 tokens). AI fail/quota par `None` -> bot ka apna
+  template chalta hai, bot kabhi chup nahi rehta.
+- `bot.py`: jab message me koi transaction na mile to ❌ ki jagah AI ka jawab (ya
+  friendly fallback). Greeting ab fuzzy (`kaise ho yaar`, `kya haal bhai` bhi), aur
+  "kitna kharch hua / kharch hua / kitna bacha" seedha statement kholta hai.
+- Confirmation line insaan jaisi: `₹20 Food — note kar liya · 🕒 ...`; multi-entry
+  header `2 entries note kar li:`.
+- Cost: extra Gemini call sirf **non-expense** message par (transaction wale message
+  par wahi ek parsing call). Ek hi key parsing + chat dono ke liye.
+- Tests: 84 (bot handlers 21 + webhook 5 + parser chat tests 3 + baaki existing).
+  Chat reply tests mock hain, network call nahi hoti.
+

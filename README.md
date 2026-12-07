@@ -79,6 +79,7 @@ This repository is **not** infrastructure / IaC. The only deployment files are
 
 - **Text-only entry** — every transaction comes from a normal chat message in Hindi, Hinglish or English.
 - **AI parsing** — Gemini 2.5 Flash returns a validated JSON object (type, amount, category, person, note, date) through a Pydantic schema.
+- **Natural replies** — messages that are not expenses (chit-chat, questions) get a short Hinglish answer from the same Gemini key instead of a red error, and "is mahine kitna kharch hua" opens the statement directly.
 - **Multiple entries in one message** — `1st ko 100 ka petrol, 2nd ko 200 ki coffee` becomes two rows.
 - **Udhaar ledger** — `lent`, `borrowed`, `settle_paid` and `settle_received` with a per-person balance shown by `/owed`.
 - **Monthly summary** — `/report` returns the month's spend and the top categories.
@@ -223,7 +224,7 @@ never committed (`.gitignore` ignores every `.env` file, including `.env.local`)
 | Variable | Used by | Purpose |
 | --- | --- | --- |
 | `TELEGRAM_BOT_TOKEN` | bot | Bot authentication |
-| `GEMINI_API_KEY` | bot | AI transaction parsing |
+| `GEMINI_API_KEY` | bot | AI transaction parsing **and** chat replies — one key is enough |
 | `SUPABASE_URL` | bot, dashboard (server) | Supabase project URL |
 | `SUPABASE_SERVICE_KEY` | bot, dashboard (server) | Server-side DB access (never expose) |
 | `WEBHOOK_URL` | bot (production) | Public `/telegram` URL; empty means polling mode |

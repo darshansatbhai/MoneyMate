@@ -161,3 +161,44 @@ def test_guard_fixes_only_the_bad_entry(monkeypatch):
     txs = parse_expense_text("30 November ko 30 ka chai\nPetrol 500", ref)
     assert [t.amount for t in txs] == [30, 500]
     assert txs[1].note == "petrol"
+
+def test_generate_chat_reply_returns_stripped_text(monkeypatch):
+    import parser as parser_module
+
+    class FakeResponse:
+        text = "  Chai pi lo, phir kaam 🙂  "
+
+    class FakeModels:
+        def generate_content(self, **kwargs):
+            return FakeResponse()
+
+    class FakeClient:
+        models = FakeModels()
+
+    monkeypatch.setattr(parser_module, "client", FakeClient())
+
+    assert parser_module.generate_chat_reply("kaise ho", "2026-12-07T10:00:00", "Test") == (
+        "Chai pi lo, phir kaam 🙂"
+    )
+
+
+def test_generate_chat_reply_returns_none_on_failure(monkeypatch):
+    import parser as parser_module
+
+    class FakeModels:
+        def generate_content(self, **kwargs):
+            raise RuntimeError("quota exceeded")
+
+    class FakeClient:
+        models = FakeModels()
+
+    monkeypatch.setattr(parser_module, "client", FakeClient())
+
+    assert parser_module.generate_chat_reply("kaise ho") is None
+
+
+def test_generate_chat_reply_without_client(monkeypatch):
+    import parser as parser_module
+
+    monkeypatch.setattr(parser_module, "client", None)
+    assert parser_module.generate_chat_reply("kaise ho") is None

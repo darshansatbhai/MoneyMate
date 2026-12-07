@@ -176,3 +176,47 @@ def parse_expense_text(text: str, current_time_str: str = "") -> list[ParsedTran
 
     return []
 
+CHAT_SYSTEM_INSTRUCTION = """Tum MoneyMate ho - Telegram par ek friendly Indian paise/kharcha tracker.
+Rules:
+- Hinglish (Roman script) me 1-2 chhoti sentences me jawab do, jaise ek dost.
+- Tum khud paisa save nahi kar sakte: entry tabhi banti hai jab user amount ke saath likhe.
+  Jhooth mat bolo ki "save kar diya" ya "note kar liya".
+- Agar user kharcha likhna chahta hai par amount nahi diya, ek line me amount pooch lo.
+- Agar user total/summary maange to bolo: /report bhejo, ya range ke saath /statement.
+- Koi naya amount, date ya transaction mat banao.
+- Markdown, headings ya bullet list mat use karo. Zyada se zyada 1 emoji.
+- User gaali de ya pareshan ho to shaant raho aur madad offer karo.
+"""
+
+
+def generate_chat_reply(text: str, current_time_str: str = "", user_name: str = "") -> Optional[str]:
+    """Normal baat-cheet ka jawab - sirf tab jab message me koi transaction na mile.
+
+    Wahi GEMINI_API_KEY use hoti hai jo parsing me hai (ek key kaafi hai). AI fail
+    ho jaye ya quota khatam ho to None lautata hai, taaki bot ka apna simple
+    template chale - bot kabhi chup na rahe.
+    """
+    if not client:
+        return None
+
+    prompt = (
+        f"User ka naam: {user_name or 'user'}\n"
+        f"Ab ka time: {current_time_str}\n\n"
+        f"User ka message: {text}\n\n"
+        "Upar ke rules ke hisaab se ek short Hinglish reply likho."
+    )
+    try:
+        response = client.models.generate_content(
+            model="gemini-2.5-flash",
+            contents=prompt,
+            config=types.GenerateContentConfig(
+                system_instruction=CHAT_SYSTEM_INSTRUCTION,
+                temperature=0.7,
+                max_output_tokens=160,
+            ),
+        )
+        reply = (response.text or "").strip()
+        return reply or None
+    except Exception as e:
+        logger.warning("Chat reply fail hui (%s) - simple template use hoga.", e)
+        return None

@@ -277,17 +277,21 @@ def test_handle_text_saves_multiple_entries(monkeypatch):
     _run(bot_module.handle_text(update, FakeContext()))
 
     assert [tx["amount"] for _, tx in saved] == [100, 200]
-    assert "Saved 2 entries" in update.message.edits[-1][0]
+    assert "2 entries note kar li" in update.message.edits[-1][0]
 
 
 def test_handle_text_reports_when_no_amount_found(monkeypatch):
     _patch_user(monkeypatch)
     monkeypatch.setattr(bot_module, "parse_expense_text", lambda text, now: [])
+    # AI reply mock: test me koi network call nahi hona chahiye.
+    monkeypatch.setattr(bot_module, "generate_chat_reply", lambda text, now, name: None)
 
     update = FakeUpdate("bina amount ke kuch likha", user_id=910004)
     _run(bot_module.handle_text(update, FakeContext()))
 
-    assert "Koi kharcha ya amount nahi mila" in update.message.edits[-1][0]
+    text = update.message.edits[-1][0]
+    assert "Ye kharcha nahi laga" in text
+    assert "100 petrol" in text
 
 
 def test_handle_text_asks_clarification_and_remembers_text(monkeypatch):
@@ -398,3 +402,56 @@ def test_button_report_calls_send_report(monkeypatch):
 
     assert state == bot_module.ConversationHandler.END
     assert called == [(910007, "Test User")]
+
+# ------------------------------------------------- chat replies (Level 2)
+def test_handle_text_uses_ai_chat_reply_when_no_transaction(monkeypatch):
+    _patch_user(monkeypatch)
+    monkeypatch.setattr(bot_module, "parse_expense_text", lambda text, now: [])
+    monkeypatch.setattr(
+        bot_module, "generate_chat_reply", lambda text, now, name: "Bilkul theek hai 🙂"
+    )
+
+    update = FakeUpdate("aaj bahut thak gaya", user_id=920001)
+    _run(bot_module.handle_text(update, FakeContext()))
+
+    assert update.message.edits[-1][0] == "Bilkul theek hai 🙂"
+
+
+def test_handle_text_friendly_fallback_when_ai_fails(monkeypatch):
+    _patch_user(monkeypatch)
+    monkeypatch.setattr(bot_module, "parse_expense_text", lambda text, now: [])
+    monkeypatch.setattr(bot_module, "generate_chat_reply", lambda text, now, name: None)
+
+    update = FakeUpdate("aaj bahut thak gaya", user_id=920002)
+    _run(bot_module.handle_text(update, FakeContext()))
+
+    text = update.message.edits[-1][0]
+    assert "Ye kharcha nahi laga" in text
+    assert "❌" not in text
+
+
+def test_fuzzy_greeting_does_not_hit_parser(monkeypatch):
+    def _boom(*a, **k):
+        raise AssertionError("greeting par parser nahi chalta")
+
+    monkeypatch.setattr(bot_module, "parse_expense_text", _boom)
+    monkeypatch.setattr(bot_module, "upsert_user", _boom)
+
+    update = FakeUpdate("kaise ho yaar", user_id=920003)
+    _run(bot_module.handle_text(update, FakeContext()))
+
+    assert "Namaste! Main MoneyMate hoon" in update.message.replies[0][0]
+
+
+def test_natural_report_request_opens_statement(monkeypatch):
+    called = []
+
+    async def _fake_statement(message_obj, telegram_id, range_type="week", as_document=False):
+        called.append(range_type)
+
+    monkeypatch.setattr(bot_module, "send_statement", _fake_statement)
+
+    update = FakeUpdate("is mahine kitna kharch hua", user_id=920004)
+    _run(bot_module.handle_text(update, FakeContext()))
+
+    assert called == ["month"]
