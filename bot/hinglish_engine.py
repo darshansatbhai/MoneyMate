@@ -495,8 +495,33 @@ def classify_category(text: str) -> str:
     return "Other"
 
 
+# "300 + 350 rs" ek hi amount (650) hai, do transactions nahi. Plus ko separator
+# samajhne se ek hi event do entries me tut jata hai.
+_SUM_WITH_CURRENCY_RE = re.compile(
+    r'(?P<a>\d+(?:\.\d+)?)\s*\+\s*(?P<b>\d+(?:\.\d+)?)\s*'
+    r'(?P<unit>rs\.?|rupees?|rupaye|inr|only|₹)(?![a-z])',
+    re.IGNORECASE,
+)
+
+
+def collapse_amount_sums(text: str) -> str:
+    """Currency wale numeric plus ka jod karo: '300 + 350 rs' -> '650 rs'."""
+    def _sum(match: re.Match) -> str:
+        total = float(match.group("a")) + float(match.group("b"))
+        return f"{total:g} {match.group('unit')}"
+
+    for _ in range(3):
+        new_text = _SUM_WITH_CURRENCY_RE.sub(_sum, text)
+        if new_text == text:
+            break
+        text = new_text
+    return text
+
+
 def split_multi_item_message(text: str) -> List[str]:
     """Split multi-transaction sentences into individual parseable chunks."""
+    # "300 + 350 rs" jod hai, isliye plus se pehle usko ek amount banao.
+    text = collapse_amount_sums(text)
     # Split on commas, semicolons, plus signs, or conjunctions ('aur', 'or', 'and', 'phir', 'then', '&')
     parts = re.split(r'[,;+]|\s+(?:aur|or|and|phir|then|&)\s+', text, flags=re.IGNORECASE)
     return [p.strip() for p in parts if p.strip()]
@@ -532,7 +557,11 @@ def parse_single_chunk(chunk: str, base_dt: Optional[datetime] = None) -> Option
                 "amount": amt,
                 "category": "Other",
                 "person": fam_match.capitalize(),
-                "note": f"Gift / Pocket money from {fam_match.capitalize()}",
+                "note": (
+                    f"{fam_match.capitalize()} se paise wapas"
+                    if any(w in clean_punc for w in ["wapis", "wapas", "lauta", "return", "refund"])
+                    else f"Gift / Pocket money from {fam_match.capitalize()}"
+                ),
                 "date": dt_iso,
                 "needs_clarification": False
             }
@@ -751,6 +780,15 @@ def parse_single_chunk(chunk: str, base_dt: Optional[datetime] = None) -> Option
     elif any(w in clean_punc for w in ["refund", "cashback", "reward", "coupon"]):
         intent = "income"
         cat = "Cashback"
+    elif any(
+        w in clean_punc
+        for w in [
+            "wapis mile", "wapis mila", "wapas mile", "wapas mila",
+            "mil gaye", "wapis mil gaye", "wapas mil gaye", "returned",
+        ]
+    ):
+        # Paisa wapas aaya hai - expense nahi, income hai.
+        intent = "income"
     elif any(w in clean_punc for w in ["salary", "income", "credited", "freelance", "kamaaye", "earning", "wages"]):
         intent = "income"
         cat = "Salary"

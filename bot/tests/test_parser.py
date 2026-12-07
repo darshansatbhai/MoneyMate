@@ -230,3 +230,27 @@ def test_limit_reply_lines_caps_characters():
 
     assert len(trimmed) <= 303
     assert trimmed.endswith("...")
+
+
+def test_amount_sum_is_collapsed_before_gemini(monkeypatch):
+    """Gemini ko '300 + 350 rs' nahi, '650 rs' jana chahiye."""
+    import parser as parser_module
+
+    captured = {}
+
+    class FakeResponse:
+        text = '{"transactions": []}'
+
+    class FakeModels:
+        def generate_content(self, **kwargs):
+            captured["prompt"] = kwargs["contents"]
+            return FakeResponse()
+
+    class FakeClient:
+        models = FakeModels()
+
+    monkeypatch.setattr(parser_module, "client", FakeClient())
+    parser_module.parse_expense_text("Mummy se recharge ke 300 + 350 rs wapis mile", "2026-12-07T19:00:00")
+
+    assert "650" in captured["prompt"]
+    assert "300 + 350" not in captured["prompt"]

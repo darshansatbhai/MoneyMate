@@ -18,7 +18,7 @@ from google import genai
 from google.genai import types
 from pydantic import BaseModel, Field
 
-from hinglish_engine import explicit_date_numbers, parse_hinglish_message
+from hinglish_engine import collapse_amount_sums, explicit_date_numbers, parse_hinglish_message
 
 load_dotenv()
 
@@ -47,7 +47,7 @@ Respond strictly in JSON matching the schema, returning a list of transactions. 
 
 Categories: Food, Travel, Bills, Shopping, Health, Entertainment, Other
 
-DATE vs AMOUNT RULE (very important): A day number that comes with a month name or an ordinal ("30 november", "29 nov ko", "1st ko") is a DATE, never the amount. Never turn "30 november" into ₹30. The real amount is the other, usually larger number in the same sentence. Put the correct date in "date" and keep the amount field for the bill value only.
+SUM vs SEPARATOR RULE: "300 + 350 rs" is ONE amount (650), not two transactions. A plus sign between two numbers with a currency word right after it is addition. Split only when different things are bought (e.g. "100 chai + 200 petrol").\nMONEY BACK RULE: "wapis mile", "wapas mila", "lauta diye", "returned", "refund", "cashback" means money came IN. Use intent "income" (or "settle_received" for an udhaar repayment), never expense.\nDATE vs AMOUNT RULE (very important): A day number that comes with a month name or an ordinal ("30 november", "29 nov ko", "1st ko") is a DATE, never the amount. Never turn "30 november" into ₹30. The real amount is the other, usually larger number in the same sentence. Put the correct date in "date" and keep the amount field for the bill value only.
 
 - "Rahul ko 1000 diye" -> lent
 - "Mujhe Rahul ko 1000 dena hai jo baki hai" / "Rahul ko 1000 dena hai" -> borrowed (User owes Rahul)
@@ -82,6 +82,8 @@ Examples:
      {"intent": "expense", "amount": 2565, "category": "Bills", "note": "Papa louise bill", "needs_clarification": false, "date": "2024-11-30T12:00:00"},
      {"intent": "expense", "amount": 1130, "category": "Food", "note": "BaghOne Restaurant bill", "needs_clarification": false, "date": "2024-11-29T12:00:00"}
    ]}
+8. "Mummy se recharge ke 300 + 350 rs wapis mile"
+   {"transactions": [{"intent": "income", "amount": 650, "category": "Other", "note": "Mummy se recharge wapas", "person": "Mummy", "needs_clarification": false, "date": null}]}
 """
 
 CATEGORY_KEYWORDS = {
@@ -148,6 +150,9 @@ def _guard_date_amounts(text: str, txs: list[ParsedTransaction], current_time_st
 
 def parse_expense_text(text: str, current_time_str: str = "") -> list[ParsedTransaction]:
     """Parse natural expense text via Gemini AI, with instant fallback to smart Hinglish engine."""
+    # "300 + 350 rs" ek hi amount hai - Gemini aur fallback dono ko normalized text do.
+    text = collapse_amount_sums(text)
+
     # 1. Try Gemini if client is initialized
     if client:
         try:

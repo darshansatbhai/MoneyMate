@@ -11,7 +11,7 @@ import sys
 from datetime import datetime
 
 sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), "..")))
-from hinglish_engine import KOLKATA_TZ, explicit_date_numbers, parse_hinglish_message
+from hinglish_engine import KOLKATA_TZ, collapse_amount_sums, explicit_date_numbers, parse_hinglish_message
 
 
 def test_hindi_spoken_numbers():
@@ -312,3 +312,37 @@ def test_slashed_non_dates_are_not_date_numbers():
     assert 30 in explicit_date_numbers("30/11 ko 2565 bill")
     assert 2025 in explicit_date_numbers("30/11/2025 ko 1130 bill")
     assert 30 in explicit_date_numbers("30 november 2025 ko 2565 bill")
+
+
+def test_collapse_amount_sums_only_with_currency():
+    assert collapse_amount_sums("300 + 350 rs") == "650 rs"
+    assert collapse_amount_sums("300 + 350 rupees wapis mile") == "650 rupees wapis mile"
+    # Currency ke bina plus separator hi hai (do alag transactions).
+    assert collapse_amount_sums("100 chai + 200 petrol") == "100 chai + 200 petrol"
+
+
+def test_amount_sum_is_one_transaction():
+    """'300 + 350 rs' do entries nahi, ek 650 ki entry hai."""
+    ref = datetime(2026, 12, 7, 19, 0, tzinfo=KOLKATA_TZ).isoformat()
+    txs = parse_hinglish_message("Mummy se recharge ke 300 + 350 rs wapis mile", ref)
+
+    assert len(txs) == 1
+    assert txs[0]["amount"] == 650
+    assert txs[0]["intent"] == "income"
+    assert txs[0]["person"] == "Mummy"
+
+
+def test_plus_without_currency_still_splits():
+    txs = parse_hinglish_message("100 chai + 200 petrol")
+
+    assert [t["amount"] for t in txs] == [100, 200]
+    assert all(t["intent"] == "expense" for t in txs)
+
+
+def test_money_back_phrase_is_income():
+    ref = datetime(2026, 12, 7, 19, 0, tzinfo=KOLKATA_TZ).isoformat()
+    txs = parse_hinglish_message("300 + 350 rs wapis mile", ref)
+
+    assert len(txs) == 1
+    assert txs[0]["amount"] == 650
+    assert txs[0]["intent"] == "income"
