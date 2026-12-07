@@ -605,23 +605,30 @@ def test_undo_count_detection():
 
 
 def test_free_text_undo_does_not_create_entries(monkeypatch):
-    """'ye undo kar do' message entry nahi banata — undo chalta hai."""
+    """Bracket wala 'ye undo kar do' message entry nahi banata — quoted entries hat jati hain."""
     _patch_user(monkeypatch)
 
     def _boom(*a, **k):
         raise AssertionError("undo message parse nahi hona chahiye")
 
     monkeypatch.setattr(bot_module, "parse_expense_text", _boom)
+    recent = [
+        {"id": "tx-2", "amount": 350.0, "category": "Other", "description": "wapis mile"},
+        {"id": "tx-1", "amount": 300.0, "category": "Bills", "description": "mummy se recharge"},
+    ]
+    monkeypatch.setattr(bot_module, "get_recent_transactions", lambda uid, limit=30: list(recent))
+    deleted = []
     monkeypatch.setattr(
         bot_module,
-        "soft_delete_latest_transaction",
-        lambda uid: {"id": "tx-1", "amount": 350.0, "category": "Other", "description": "wapis mile"},
+        "soft_delete_transaction",
+        lambda uid, tx_id: (deleted.append(tx_id), next(r for r in recent if r["id"] == tx_id))[1],
     )
 
     update = FakeUpdate("(Mummy se recharge Ke 300 + 350 rs wapis mile) ye undo kar do dono entries", user_id=950001)
     _run(bot_module.handle_text(update, FakeContext()))
 
     text = update.message.replies[-1][0]
+    assert deleted == ["tx-1", "tx-2"]
     assert "Undone" in text
     assert "350.00" in text
 
@@ -651,3 +658,57 @@ def test_free_text_undo_with_nothing_to_undo(monkeypatch):
     _run(bot_module.handle_text(update, FakeContext()))
 
     assert update.message.replies[-1][0] == "Nothing to undo."
+
+
+# ---------------------------------------------------- specific entry undo
+def test_plan_specific_undo_picks_quoted_entries():
+    recent = [
+        {"id": "new", "amount": 999.0, "category": "Food", "description": "pizza"},
+        {"id": "b", "amount": 350.0, "category": "Other", "description": "wapis mile"},
+        {"id": "a", "amount": 300.0, "category": "Bills", "description": "mummy se recharge"},
+    ]
+    picks = bot_module.plan_specific_undo(
+        recent, "Mummy se recharge Ke 300 + 350 rs wapis mile", 2
+    )
+
+    assert {p["id"] for p in picks} == {"a", "b"}
+
+
+def test_specific_undo_deletes_only_quoted_entry(monkeypatch):
+    _patch_user(monkeypatch)
+    recent = [
+        {"id": "new", "amount": 999.0, "category": "Food", "description": "pizza"},
+        {"id": "a", "amount": 300.0, "category": "Bills", "description": "mummy se recharge"},
+    ]
+    deleted_ids = []
+    monkeypatch.setattr(bot_module, "get_recent_transactions", lambda uid, limit=30: list(recent))
+    monkeypatch.setattr(
+        bot_module,
+        "soft_delete_transaction",
+        lambda uid, tx_id: (deleted_ids.append(tx_id), recent[1])[1],
+    )
+    monkeypatch.setattr(bot_module, "parse_expense_text", lambda *a, **k: [])
+
+    update = FakeUpdate("(mummy se recharge 300) undo kar do", user_id=950010)
+    _run(bot_module.handle_text(update, FakeContext()))
+
+    assert deleted_ids == ["a"]
+    assert "300.00" in update.message.replies[-1][0]
+
+
+def test_specific_undo_reports_no_match(monkeypatch):
+    _patch_user(monkeypatch)
+    recent = [{"id": "x", "amount": 120.0, "category": "Food", "description": "chai"}]
+    monkeypatch.setattr(bot_module, "get_recent_transactions", lambda uid, limit=30: list(recent))
+
+    def _no_delete(uid, tx_id):
+        raise AssertionError("match na hone par delete nahi hona chahiye")
+
+    monkeypatch.setattr(bot_module, "soft_delete_transaction", _no_delete)
+
+    update = FakeUpdate("(pizza 700) undo kar do", user_id=950011)
+    _run(bot_module.handle_text(update, FakeContext()))
+
+    text = update.message.replies[-1][0]
+    assert "match nahi hui" in text
+    assert "chai" in text

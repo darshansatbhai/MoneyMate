@@ -36,13 +36,16 @@ from db import (
     get_group_summary,
     get_month_expense_summary,
     get_now_ist,
+    get_recent_transactions,
     read_error_warning,
     save_transaction,
     set_greetings_enabled,
     soft_delete_latest_transaction,
+    soft_delete_transaction,
     storage_warning,
     upsert_user,
 )
+from hinglish_engine import collapse_amount_sums
 from parser import generate_chat_reply, parse_expense_text
 from statement_service import generate_statement_image_for_user
 from trip import format_trip_summary
@@ -461,6 +464,137 @@ async def perform_undo_many(telegram_id: int, count: int) -> str:
     return "\n".join(messages)
 
 
+_QUOTED_PATTERNS = (
+    re.compile(r"\(([^()]*)\)"),
+    re.compile(r'"([^"]*)"'),
+    re.compile("“([^”]*)”"),
+    re.compile("‘([^’]*)’"),
+)
+_NUMBER_RE = re.compile(r"\d+(?:\.\d+)?")
+_STOPWORDS = {
+    "the", "and", "for", "this", "that", "ye", "woh", "wo", "kar", "karo", "do", "de",
+    "dono", "entry", "entries", "transaction", "transactions", "undo", "delete", "remove",
+    "hata", "hatao", "mita", "nikal", "rs", "rupaye", "rupees", "inr", "only", "ke", "ki",
+    "ka", "se", "me", "mein", "tha", "hai", "hua", "hui", "gaya", "gayi", "wala", "wali",
+    "ko", "par", "bhi", "mil", "mile", "mila", "gaye", "diya", "diye",
+}
+
+
+def _extract_quoted(text: str) -> str | None:
+    """Message me bracket/quotes ke andar likhi entry nikalo."""
+    best = None
+    for pattern in _QUOTED_PATTERNS:
+        match = pattern.search(text)
+        if match and match.group(1).strip():
+            if best is None or match.start(1) < best.start(1):
+                best = match
+    return best.group(1).strip() if best else None
+
+
+def _target_amounts(quoted: str) -> list[float]:
+    """Quoted text ke numbers - jod se pehle (300, 350) aur jod ke baad (650) dono."""
+    amounts: list[float] = []
+    for source in (quoted, collapse_amount_sums(quoted)):
+        for raw in _NUMBER_RE.findall(source):
+            value = float(raw)
+            if 0 < value < 10_000_000 and value not in amounts:
+                amounts.append(value)
+    return amounts
+
+
+def _words(text: str) -> set[str]:
+    return {w for w in re.findall(r"[a-zA-Z]{3,}", text.lower()) if w not in _STOPWORDS}
+
+
+def _tx_tokens(tx: dict) -> set[str]:
+    text = " ".join(
+        str(tx.get(key) or "") for key in ("description", "note", "person", "category")
+    )
+    return _words(text)
+
+
+def plan_specific_undo(recent: list[dict], quoted: str, count: int = 1) -> list[dict]:
+    """Quoted text se match hone wali specific entries chuno (latest nahi)."""
+    amounts = _target_amounts(quoted)
+    tokens = _words(quoted)
+    picks: list[dict] = []
+
+    if amounts:
+        for amount in amounts:
+            for tx in recent:
+                if any(tx.get("id") == picked.get("id") for picked in picks):
+                    continue
+                try:
+                    tx_amount = float(tx.get("amount") or 0)
+                except (TypeError, ValueError):
+                    continue
+                if abs(tx_amount - amount) > 0.5:
+                    continue
+                # Description ka ek shabd bhi match ho to hi pakka (duplicate amounts se bachne ke liye).
+                if tokens and not (_tx_tokens(tx) & tokens):
+                    continue
+                picks.append(tx)
+                break
+        if picks:
+            return picks[:10]
+
+    if tokens:
+        scored = [(len(_tx_tokens(tx) & tokens), tx) for tx in recent]
+        scored = [item for item in scored if item[0] > 0]
+        scored.sort(key=lambda item: item[0], reverse=True)
+        return [tx for _, tx in scored[: max(1, count)]]
+
+    return []
+
+
+async def perform_specific_undo(telegram_id: int, quoted: str, count: int = 1) -> str:
+    """Quoted entry ko dhoondh ke sirf wahi (ya wahi dono) soft delete karo."""
+    db_user = upsert_user(telegram_id, "User")
+    if not db_user:
+        return "User not found."
+
+    recent = get_recent_transactions(db_user["id"], 30)
+    picks = plan_specific_undo(recent, quoted, count)
+    if not picks:
+        lines = ["🔍 Is text se koi entry match nahi hui - kuch delete nahi kiya."]
+        if recent:
+            lines.append("\n<b>Last entries:</b>")
+            for tx in recent[:3]:
+                desc = tx.get("description") or tx.get("note") or ""
+                desc_str = f" ({html.escape(str(desc))})" if desc else ""
+                lines.append(f"• ₹{float(tx.get('amount') or 0):.2f} · {tx.get('category') or 'Other'}{desc_str}")
+            lines.append("\nBracket me thoda exact text likh ke dobara bolo.")
+        return "\n".join(lines)
+
+    deleted = []
+    for tx in picks:
+        result = soft_delete_transaction(db_user["id"], tx["id"])
+        if result and result.get("blocked"):
+            if not deleted:
+                return (
+                    "⚠️ <b>Undo nahi kiya gaya.</b>\n\n"
+                    "Database ke <code>transactions</code> table me <code>deleted_at</code> column nahi hai, "
+                    "aur main aapki entry permanently delete nahi karunga.\n\n"
+                    "Supabase → Table Editor → <code>transactions</code> → <b>New column</b>: "
+                    "name <code>deleted_at</code>, type <code>timestamptz</code>."
+                )
+            break
+        if result:
+            deleted.append(result)
+
+    if not deleted:
+        return "Nothing to undo."
+
+    lines = []
+    for tx in deleted:
+        desc = tx.get("description") or tx.get("note") or ""
+        desc_str = f" ({html.escape(str(desc))})" if desc else ""
+        lines.append(
+            f"🗑️ <b>Undone:</b> ₹{float(tx.get('amount') or 0):.2f} · {tx.get('category') or 'Transaction'}{desc_str}"
+        )
+    return "\n".join(lines)
+
+
 async def handle_text(update: Update, context: ContextTypes.DEFAULT_TYPE) -> int:
     user = update.effective_user
     text = update.message.text
@@ -486,7 +620,12 @@ async def handle_text(update: Update, context: ContextTypes.DEFAULT_TYPE) -> int
     # Natural language statement request detection (if message does not contain transaction digits)
     if UNDO_INTENT_RE.search(text_lower):
         # "ye undo kar do" / "dono entries hata do": entry banao mat, hatao.
-        undo_message = await perform_undo_many(user.id, _undo_count(text_lower))
+        # Bracket me entry likhi ho to sirf wahi specific entry hatao.
+        quoted = _extract_quoted(text)
+        if quoted:
+            undo_message = await perform_specific_undo(user.id, quoted, _undo_count(text_lower))
+        else:
+            undo_message = await perform_undo_many(user.id, _undo_count(text_lower))
         await update.message.reply_html(undo_message)
         return ConversationHandler.END
 

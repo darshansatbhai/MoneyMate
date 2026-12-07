@@ -339,6 +339,80 @@ def soft_delete_latest_transaction(user_id: str) -> dict:
     conn.close()
     return {"id": row[0], "amount": row[1], "category": row[2], "description": row[3], "transaction_type": row[4]}
 
+def get_recent_transactions(user_id: str, limit: int = 30) -> list[dict]:
+    """Latest active transactions (naya pehle) - specific entry dhoondhne ke liye."""
+    if supabase:
+        try:
+            q = supabase.table("transactions").select("*").eq("user_id", user_id)
+            if has_deleted_at_column():
+                q = q.is_("deleted_at", "null")
+            res = q.order("created_at", desc=True).limit(limit).execute()
+            if res.data:
+                return res.data
+        except Exception as e:
+            _record_read_error(e)
+            logger.warning(f"Supabase get_recent_transactions failed ({e}), checking local SQLite.")
+
+    conn = sqlite3.connect(DB_FILE)
+    cursor = conn.cursor()
+    cursor.execute(
+        '''SELECT id, user_id, amount, currency, category, transaction_type, person, note, description, created_at, deleted_at
+           FROM transactions
+           WHERE user_id = ? AND deleted_at IS NULL
+           ORDER BY created_at DESC LIMIT ?''',
+        (user_id, limit)
+    )
+    rows = cursor.fetchall()
+    conn.close()
+    return [
+        {
+            "id": r[0], "user_id": r[1], "amount": r[2], "currency": r[3],
+            "category": r[4], "transaction_type": r[5], "person": r[6],
+            "note": r[7], "description": r[8], "created_at": r[9], "deleted_at": r[10]
+        }
+        for r in rows
+    ]
+
+def soft_delete_transaction(user_id: str, tx_id: str) -> dict:
+    """Ek specific transaction soft delete karo (ownership check ke saath)."""
+    now_iso = get_now_ist().isoformat()
+    if supabase:
+        try:
+            res = (
+                supabase.table("transactions").select("*")
+                .eq("id", tx_id).eq("user_id", user_id).execute()
+            )
+            if not res.data:
+                return None
+            tx = res.data[0]
+            if tx.get("deleted_at"):
+                return None
+            if has_deleted_at_column(force=True):
+                supabase.table("transactions").update({"deleted_at": now_iso}).eq("id", tx_id).eq("user_id", user_id).execute()
+                return tx
+            # Column nahi hai to permanently delete karna safe nahi hai.
+            logger.error("Undo blocked: transactions.deleted_at column missing; entry NOT deleted.")
+            return {"blocked": True, "reason": "deleted_at column missing", "transaction": tx}
+        except Exception as e:
+            logger.warning(f"Supabase soft_delete_transaction failed ({e}), checking local SQLite.")
+
+    conn = sqlite3.connect(DB_FILE)
+    cursor = conn.cursor()
+    cursor.execute(
+        '''SELECT id, amount, category, description, transaction_type
+           FROM transactions
+           WHERE id = ? AND user_id = ? AND deleted_at IS NULL''',
+        (tx_id, user_id)
+    )
+    row = cursor.fetchone()
+    if not row:
+        conn.close()
+        return None
+    cursor.execute("UPDATE transactions SET deleted_at = ? WHERE id = ?", (now_iso, tx_id))
+    conn.commit()
+    conn.close()
+    return {"id": row[0], "amount": row[1], "category": row[2], "description": row[3], "transaction_type": row[4]}
+
 def get_month_expense_summary(user_id: str) -> tuple[float, list[tuple[str, float]]]:
     """Calculate total spent and top 3 categories for the current month."""
     now = get_now_ist()
