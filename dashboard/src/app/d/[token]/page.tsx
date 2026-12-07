@@ -38,6 +38,10 @@ export default async function DashboardPage({
     return <DashboardClient token="demo" userName="Darshan (Demo)" isDemo />
   }
 
+  // JSX ko try/catch ke andar banane se React errors catch nahi hote, isliye pehle
+  // sirf data fetch karte hain aur render neeche alag se hota hai.
+  let userRow: { name: string } | null = null
+  let dbUnreachable = false
   try {
     // User ka naam title me dikhana hai, isliye poora row le rahe hain.
     // single() isliye kyunki token unique hai - ek se zyada row aana bug hoga.
@@ -47,19 +51,12 @@ export default async function DashboardPage({
       .eq('dashboard_token', token)
       .single()
 
-    if (error || !data) {
-      return (
-        <Notice
-          title="Token Not Found or Paused"
-          body="Could not find an active user for this token, or the Supabase project is paused."
-        />
-      )
-    }
-
-    // Data fetch client me hota hai (10s polling), server sirf pehchan verify
-    // karke token pass karta hai.
-    return <DashboardClient token={token} userName={data.name} />
+    if (!error && data) userRow = data
   } catch {
+    dbUnreachable = true
+  }
+
+  if (dbUnreachable) {
     return (
       <Notice
         title="Database Unreachable"
@@ -67,4 +64,17 @@ export default async function DashboardPage({
       />
     )
   }
+
+  if (!userRow) {
+    return (
+      <Notice
+        title="Token Not Found or Paused"
+        body="Could not find an active user for this token, or the Supabase project is paused."
+      />
+    )
+  }
+
+  // Data fetch client me hota hai (10s polling), server sirf pehchan verify
+  // karke token pass karta hai.
+  return <DashboardClient token={token} userName={userRow.name} />
 }

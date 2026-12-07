@@ -33,9 +33,18 @@ const DEMO_TXS = [
   { id: "12", amount: 3000, category: "Freelance", transaction_type: "income", description: "UI Design gig payment", created_at: new Date(Date.now() - 86400000 * 11).toISOString() }
 ];
 
+type TxRow = {
+  id: string
+  amount: number
+  category: string
+  transaction_type: string
+  description?: string | null
+  created_at: string
+}
+
 export default function DashboardClient({ token, userName, isDemo }: { token: string, userName: string, isDemo?: boolean }) {
   // ---------- state: list, filters aur dropdowns ----------
-  const [txs, setTxs] = useState<any[]>([])
+  const [txs, setTxs] = useState<TxRow[]>([])
   const [loading, setLoading] = useState(true)
   const [searchQuery, setSearchQuery] = useState('')
   const [filterType, setFilterType] = useState('all')
@@ -64,6 +73,8 @@ export default function DashboardClient({ token, userName, isDemo }: { token: st
 
   // Har 10 second me refresh, taaki bot se naya entry aaye to dashboard apne aap update ho
   useEffect(() => {
+    // Polling intentionally state set karta hai (naya data aane par list refresh).
+    // eslint-disable-next-line react-hooks/set-state-in-effect
     fetchTxs()
     if (isDemo || token === 'demo') return
 
@@ -226,23 +237,23 @@ export default function DashboardClient({ token, userName, isDemo }: { token: st
                   endAngle={-270}
                 >
                   <RadialBar
-                    // @ts-ignore
+                    // @ts-expect-error - minAngle Recharts me supported hai par types me nahi
                     minAngle={15}
                     background
                     clockWise
                     dataKey="value"
                     cornerRadius={10}
-                    onClick={(data: any) => setSearchQuery(data.name)}
+                    onClick={(data: { name?: string }) => setSearchQuery(data.name ?? '')}
                     style={{ cursor: 'pointer' }}
                   />
-                  <Tooltip formatter={(value: any) => `â‚¹${Number(value).toFixed(2)}`} cursor={{ fill: 'transparent' }} />
+                  <Tooltip formatter={(value) => `â‚¹${Number(value).toFixed(2)}`} cursor={{ fill: 'transparent' }} />
                   <Legend 
                     iconSize={12} 
                     layout="vertical" 
                     verticalAlign="middle" 
                     align="right" 
                     wrapperStyle={{ right: 0 }} 
-                    onClick={(data: any) => setSearchQuery(data.value)}
+                    onClick={(data: { value?: string }) => setSearchQuery(data.value ?? '')}
                     formatter={(value) => <span className="cursor-pointer hover:text-indigo-600 transition-colors">{value}</span>}
                   />
                 </RadialBarChart>

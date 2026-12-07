@@ -10,6 +10,8 @@
  * page load pe hi bundle bhaari ho jaata.
  */
 
+import type { CellHookData } from 'jspdf-autotable'
+
 export type StatementRow = {
   created_at: string
   amount: number | string
@@ -193,7 +195,7 @@ export async function downloadStatementPdf({
       3: { halign: 'right', textColor: [239, 68, 68] }, // debit
       4: { halign: 'right', fontStyle: 'bold' }, // balance
     },
-    didParseCell: (data: any) => {
+    didParseCell: (data: CellHookData) => {
       // Last row ek "end of statement" line hai - usko halka aur centered rakho
       if (data.row.index === lastRowIndex) {
         data.cell.styles.halign = 'center'
@@ -210,9 +212,9 @@ export async function downloadStatementPdf({
         }
       }
     },
-    didDrawPage: (data: any) => {
+    didDrawPage: (data: { pageNumber: number }) => {
       // Har page pe footer + page number
-      const pageCount = (doc as any).internal.getNumberOfPages()
+      const pageCount = (doc.internal as unknown as { getNumberOfPages: () => number }).getNumberOfPages()
 
       doc.setFillColor(...BEIGE)
       doc.rect(0, 280, 210, 17, 'F')
