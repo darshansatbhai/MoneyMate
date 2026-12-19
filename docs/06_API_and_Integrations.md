@@ -25,6 +25,3 @@ is rendered server-side instead:
    viewport with `deviceScaleFactor` so the PNG stays sharp on phones.
 3. The PNG is sent with `reply_photo` (statement card) or `reply_document`
    ("Original Document (High Quality)"). No PDF is produced.
-
-## 4. Frontend Integrations
-The Vercel-hosted landing page does not directly interact with the backend API to ensure complete decoupling. The frontend relies exclusively on native DOM APIs and handles its own local interactive simulation using Regex.

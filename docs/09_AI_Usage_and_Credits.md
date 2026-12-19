@@ -37,7 +37,6 @@ ho to `needs_clarification = true` set hota hai aur bot user se sawal poochta ha
 
 | Kahan | Tool | Kis kaam me |
 | --- | --- | --- |
-| Dashboard aur landing ka code | Codebuff (AI coding agent) | Next.js components, styling fixes, route debugging |
 | Documentation ka pehla draft | ChatGPT / Gemini | SRS aur report ka structure, jo baad me team ne rewrite kiya |
 | Parser ke test cases ka draft | Gemini | Hinglish sentences suggest karne ke liye |
 
@@ -52,8 +51,6 @@ report ki final wording — ye team ne khud decide aur verify kiya.
 - **Category mapping** — bot ke andar fixed list hai, model jo bole wo hi nahi chalta.
 - **Udhaar ka hisaab** — `lent`, `borrowed` aur settlements ka balance SQL rows se
   banta hai, koi model guess nahi karta.
-- **Dashboard ka access** — token database me check hota hai, AI se koi wasta nahi.
-- **Privacy/Terms pages** — team ne khud likhe, generic template copy nahi kiya.
 
 ---
 

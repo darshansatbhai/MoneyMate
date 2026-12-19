@@ -2,7 +2,7 @@
 
 ## 1. Project Overview
 **Product Name:** Money Mate
-**Platform:** Telegram Bot (with a web-based landing page & documentation)
+**Platform:** Telegram Bot
 **Tagline:** Your money, one chat away. AI Native Expense Tracking built for Telegram.
 
 ## 2. Problem Statement

@@ -48,12 +48,10 @@ From user's feature wishlist:
 1. Budgets with alerts — monthly/category limits (e.g. "Food budget ₹5,000"), Telegram nudge when close to limit. **Best first feature** per user (fits existing categories, reports, Telegram notifications).
 2. Recurring expenses & bill reminders — rent, subscriptions, loan payments; reminders before due.
 3. Correct/edit a transaction — confirm uncertain AI-parsed entries or fix later (beyond /undo).
-4. Spending insights — week-over-week comparisons, top spending changes, unusual-spend alerts in /report or dashboard.
+4. Spending insights — week-over-week comparisons, top spending changes, unusual-spend alerts in /report.
 5. Group expense settlement — extend split detection into shared trip ledger; who owes whom.
-6. (Enhancement) Send dashboard PDF directly in Telegram (PDF export already exists on dashboard).
 
 ## Notes
-- PDF export already available from dashboard; Telegram PDF send is an enhancement, not new feature.
 - User will discuss feature priority before starting Section B.
 
 ---
@@ -72,14 +70,10 @@ Review feedback (Aribase score 32/F) ke against jo safe infra kaam hua:
 - `bot/tests/conftest.py`: dummy env values, isliye tests bina kisi key ke chalte hain.
 - Naye tests: `test_bot_handlers.py` (17) aur `test_webhook.py` (5) — sab mocked.
   Suite ab **77 tests**.
-- CI: `.github/workflows/ci.yml` (push to main + har PR) — bot: ruff + pytest --cov;
-  dashboard: `npm ci` + lint + build (dummy env values).
-- `.env.example` dono jagah complete: bot me WEBHOOK_URL/WEBHOOK_SECRET bhi,
-  dashboard me server-side SUPABASE_URL/SERVICE_KEY bhi.
-- README me "Project type" line (Python bot + Next.js app, infra nahi) aur
+- CI: `.github/workflows/ci.yml` (push to main + har PR) — ruff + pytest --cov.
+- `bot/.env.example` complete hai: WEBHOOK_URL/WEBHOOK_SECRET bhi, aur server-side SUPABASE_URL/SERVICE_KEY bhi.
+- README me "Project type" line (Python bot, infra nahi) aur
   "Getting started (fresh clone)" + tests section.
-- Dashboard ke 11 ESLint errors behaviour-safe theek kiye (JSX try/catch se bahar,
-  `any` -> typed shapes, targeted hook disable). Warnings 5 bachi hain (img/exhaustive-deps).
 
 **Baaki (aapke liye):** git history me purana Telegram token milega (`bot/.env`,
 commits `503e89b`, `ec9e0fa`) — @BotFather se token revoke karke naya lagao.

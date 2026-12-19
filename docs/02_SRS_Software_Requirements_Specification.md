@@ -23,7 +23,6 @@ This document specifies the software requirements for **Money Mate**, a Telegram
 ## 3. Non-Functional Requirements
 **NFR-1: Performance**
 - Message parsing and response time must be under 2 seconds.
-- The landing page (hosted on Vercel) must achieve a Lighthouse score of 90+ for performance.
 
 **NFR-2: Availability & Reliability**
 - The Telegram bot webhook must maintain 99.9% uptime.
@@ -37,4 +36,3 @@ This document specifies the software requirements for **Money Mate**, a Telegram
 ## 4. Software Interfaces
 - **Telegram Bot API:** For bi-directional user communication.
 - **LLM API (OpenAI / Gemini):** For intent classification and entity extraction.
-- **Vercel / Cloudflare:** For hosting the static marketing and documentation website.

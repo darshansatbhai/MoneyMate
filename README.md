@@ -14,12 +14,10 @@
   <a href="https://github.com/darshansatbhai/MoneyMate/releases/tag/v1.0.0"><img src="https://img.shields.io/badge/release-v1.0.0-blue?style=flat" alt="release" /></a>
   <a href="https://github.com/darshansatbhai/MoneyMate/stargazers"><img src="https://img.shields.io/github/stars/darshansatbhai/MoneyMate?style=flat&label=stars&color=yellow" alt="stars" /></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-green?style=flat" alt="license" /></a>
-  <a href="https://moneymate-website.vercel.app"><img src="https://img.shields.io/badge/website-live-brightgreen?style=flat" alt="website" /></a>
 </p>
 
 <p align="center">
   <a href="https://t.me/HeyMoneyMate_bot"><img src="https://img.shields.io/badge/OPEN_BOT-TELEGRAM-2CA5E0?style=for-the-badge&logo=telegram&logoColor=white" alt="Open the bot on Telegram" /></a>
-  <a href="https://moneymate-website.vercel.app"><img src="https://img.shields.io/badge/LIVE_SITE-VERCEL-000000?style=for-the-badge&logo=vercel&logoColor=white" alt="Open the landing site" /></a>
 </p>
 
 ---
@@ -31,15 +29,9 @@ Everything in one place, so nobody has to hunt through folders.
 | What | Link |
 | --- | --- |
 | Telegram bot | <https://t.me/HeyMoneyMate_bot> |
-| Landing page | <https://moneymate-website.vercel.app> |
-| Documentation page | <https://moneymate-website.vercel.app/pages/Documentation.html> |
-| FAQ | <https://moneymate-website.vercel.app/pages/FAQ.html> |
-| Privacy | <https://moneymate-website.vercel.app/pages/Privacy.html> |
-| Terms | <https://moneymate-website.vercel.app/pages/Terms.html> |
 | Latest release | <https://github.com/darshansatbhai/MoneyMate/releases/tag/v1.0.0> |
 | Codebase map (kaunsi file kya karti hai) | [`PROJECT_MAP.md`](PROJECT_MAP.md) — Hinglish me file-by-file naksha |
 | Bot source | [`bot/`](bot/) — `bot.py`, `parser.py`, `db.py`, `statement_service.py`, `webhook.py` |
-| Website source | [`dashboard/`](dashboard/) — Next.js app + `public/` landing pages |
 | Project documents | [`docs/`](docs/) — PRD, SRS, architecture, use cases, schema, API, test plan |
 | Report figures and bot screenshots | [`docs/screenshots/`](docs/screenshots/) |
 | Team and module split | [`CONTRIBUTORS.md`](CONTRIBUTORS.md) |
@@ -61,7 +53,7 @@ bank statement and can be pulled out again as a full size document.
 Input is plain text only: the bot does not read voice notes, photos or PDFs.
 
 **Project type:** application code — a Python Telegram bot (`bot/` — FastAPI +
-python-telegram-bot + Gemini + Supabase) plus a Next.js web app (`dashboard/`).
+python-telegram-bot + Gemini + Supabase).
 This repository is **not** infrastructure / IaC. The only deployment files are
 `Dockerfile` and `render.yaml`, used to host the bot itself.
 
@@ -139,10 +131,6 @@ MoneyMate/
 │   ├── scripts/                Manual DB helpers
 │   ├── tests/                  Parser tests
 │   └── .env.example            Environment template
-├── dashboard/                  Next.js 16 app: landing site + token page
-│   ├── src/app/                `/` landing, `/d/[token]` view, `/api/d/[token]`
-│   ├── public/                 Landing pages, assets and documentation pages
-│   └── vercel.json             Security headers and caching
 ├── docs/                       College documentation and bot screenshots
 ├── preview/                    Generated statement previews (git-ignored)
 ├── Dockerfile                  Playwright image with Devanagari fonts
@@ -160,14 +148,13 @@ MoneyMate/
 | AI parsing | Google Gemini 2.5 Flash (`google-genai`), Pydantic schema |
 | Database | Supabase (PostgreSQL), soft delete via `deleted_at` |
 | Statement | Plain HTML/CSS template + Playwright (Chromium → PNG) |
-| Web app | Next.js 16 (App Router), React 19, TypeScript, Tailwind CSS 4 |
-| Hosting | Render (bot, Docker), Vercel (landing site) |
+| Hosting | Render (bot, Docker) |
 
 ---
 
 ## Getting started (fresh clone)
 
-**Prerequisites:** Python 3.12, Node.js 22 (or 20.9+), a Telegram bot token from
+**Prerequisites:** Python 3.12, a Telegram bot token from
 [@BotFather](https://t.me/BotFather), a Gemini API key and a Supabase project with
 the `transactions` table (including the `deleted_at timestamptz` column).
 
@@ -185,18 +172,7 @@ uvicorn webhook:app --reload --port 8000
 
 For local polling without a public webhook, run `python bot.py`.
 
-### 2. Landing site / token page
-
-```bash
-cd dashboard
-cp .env.example .env.local        # then fill in real values
-npm ci
-npm run dev
-```
-
-Open <http://localhost:3000>.
-
-### 3. Tests and lint
+### 2. Tests and lint
 
 ```bash
 cd bot
@@ -212,8 +188,6 @@ replaces `db.supabase` with a fake client, so no API key is needed to run the te
 `bot.py` handlers and `webhook.py` routes are covered with fake Telegram/HTTP
 objects (`test_bot_handlers.py`, `test_webhook.py`).
 
-For the dashboard: `cd dashboard && npm run lint && npm run build`.
-
 GitHub Actions runs the same commands on every push to `main` and every pull
 request (`.github/workflows/ci.yml`).
 
@@ -221,21 +195,19 @@ request (`.github/workflows/ci.yml`).
 
 ## Configuration
 
-Documented in `bot/.env.example` and `dashboard/.env.example`. Real values are
+Documented in `bot/.env.example`. Real values are
 never committed (`.gitignore` ignores every `.env` file, including `.env.local`).
 
 | Variable | Used by | Purpose |
 | --- | --- | --- |
 | `TELEGRAM_BOT_TOKEN` | bot | Bot authentication |
 | `GEMINI_API_KEY` | bot | AI transaction parsing **and** chat replies — one key is enough |
-| `SUPABASE_URL` | bot, dashboard (server) | Supabase project URL |
-| `SUPABASE_SERVICE_KEY` | bot, dashboard (server) | Server-side DB access (never expose) |
+| `SUPABASE_URL` | bot (server) | Supabase project URL |
+| `SUPABASE_SERVICE_KEY` | bot (server) | Server-side DB access (never expose) |
 | `WEBHOOK_URL` | bot (production) | Public `/telegram` URL; empty means polling mode |
 | `WEBHOOK_SECRET` | bot (production) | Secret Telegram must send with each update (else 403) |
 | `RENDER_GIT_COMMIT` | bot (production) | Set by Render; shown by `/health` |
 | `GREET_SECRET` | bot (production), Actions | `/greet` ka header secret (na ho to `WEBHOOK_SECRET` use hota hai) |
-| `NEXT_PUBLIC_SUPABASE_URL` | dashboard (browser) | Supabase URL used by the client |
-| `NEXT_PUBLIC_SUPABASE_ANON_KEY` | dashboard (browser) | Anon key for the client (RLS applies) |
 
 ---
 
@@ -245,8 +217,6 @@ never committed (`.gitignore` ignores every `.env` file, including `.env.local`)
   Devanagari fonts). Set `TELEGRAM_BOT_TOKEN`, `GEMINI_API_KEY`, `SUPABASE_URL`,
   `SUPABASE_SERVICE_KEY` and `WEBHOOK_URL`, then point the Telegram webhook at
   `https://<service>/telegram`.
-- **Landing site (Vercel):** project root `dashboard`, with `SUPABASE_URL` and
-  `SUPABASE_SERVICE_KEY` as environment variables.
 
 ---
 
@@ -271,8 +241,7 @@ never committed (`.gitignore` ignores every `.env` file, including `.env.local`)
 
 - Input is text only — no voice notes, no receipt photos, no PDF uploads.
 - The statement is shared as an image; a PDF export is a future enhancement.
-- A token-based web view (`/d/<token>`) exists in `dashboard/` for development and
-  demonstration; the statement card inside the chat is the primary report.
+- There is no web view or account portal — everything happens inside the Telegram chat.
 
 ---
 
@@ -285,8 +254,8 @@ Applications (SCSA), Shreyarth University, Ahmedabad (2026–2027).
 | --- | --- | --- |
 | Darshan Satbhai | 2402106047 | Bot core, webhook, deployment |
 | Anant Bhavsar | 2402106004 | AI parser and test cases |
-| Saumya Bansal | 2402106001 | Dashboard and data access |
-| Riya Koshti | 2402106013 | Landing site, docs, report and PPT |
+| Saumya Bansal | 2402106001 | Supabase data access |
+| Riya Koshti | 2402106013 | Docs, report and PPT |
 
 Full split: [`CONTRIBUTORS.md`](CONTRIBUTORS.md) ·
 [`docs/00_Team_and_Contributions.md`](docs/00_Team_and_Contributions.md)

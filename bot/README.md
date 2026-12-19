@@ -12,7 +12,7 @@ Supabase me save karna.
 | `parser.py` | AI part. Hinglish text → `ParsedTransaction` list (Gemini 2.5 Flash + Pydantic schema). |
 | `db.py` | Supabase helpers: `upsert_user`, `save_transaction`. Baaki code DB ko direct touch nahi karta. |
 | `tests/` | Parser ke Hinglish cases (`pytest`). |
-| `scripts/` | Ek-baar chalne wale helper scripts — schema check, dummy data seed, dashboard token nikalna. |
+| `scripts/` | Ek-baar chalne wale helper scripts — schema check, dummy data seed, user ka private token nikalna. |
 
 Data flow:
 
@@ -39,4 +39,4 @@ uvicorn webhook:app --host 0.0.0.0 --port 8000
 
 - Rate limit in-memory hai (20 messages/minute per user) — server restart pe reset.
 - `WEBHOOK_SECRET` production me set hona chahiye, warna code ka default use hota hai.
-- Service key sirf yahan aur `dashboard/src/lib/supabaseServer.ts` me hai; kahin aur use mat karo.
+- Service key sirf server-side (yahan) rehti hai; browser ya client code me kabhi mat rakho.

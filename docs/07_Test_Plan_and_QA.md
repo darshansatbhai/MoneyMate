@@ -3,7 +3,7 @@
 ## 1. Testing Strategy
 MoneyMate has two parts that can fail silently: the AI parser (wrong intent or
 amount) and the webhook to database path (an entry can be lost). Testing therefore
-targets those two first; the landing page and dashboard are checked last.
+targets those two first; the statement rendering is checked last.
 
 ## 2. Automated unit tests
 

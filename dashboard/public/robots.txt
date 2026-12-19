@@ -1,4 +1,0 @@
-User-agent: *
-Allow: /
-
-Sitemap: https://moneymate-website.vercel.app/sitemap.xml
