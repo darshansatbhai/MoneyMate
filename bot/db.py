@@ -52,7 +52,6 @@ def init_local_db():
             id TEXT PRIMARY KEY,
             telegram_id INTEGER UNIQUE,
             name TEXT,
-            dashboard_token TEXT,
             created_at TEXT
         )
     ''')
@@ -173,18 +172,11 @@ def upsert_user(telegram_id: int, name: str) -> dict:
         try:
             result = supabase.table("users").select("*").eq("telegram_id", telegram_id).execute()
             if result.data:
-                user = result.data[0]
-                if not user.get("dashboard_token"):
-                    token = str(uuid.uuid4())
-                    res = supabase.table("users").update({"dashboard_token": token}).eq("id", user["id"]).execute()
-                    if res.data:
-                        return res.data[0]
-                return user
-            
+                return result.data[0]
+
             new_user = {
                 "telegram_id": telegram_id,
                 "name": name,
-                "dashboard_token": str(uuid.uuid4())
             }
             res = supabase.table("users").insert(new_user).execute()
             if res.data:
@@ -195,23 +187,22 @@ def upsert_user(telegram_id: int, name: str) -> dict:
     # 2. Local SQLite fallback
     conn = sqlite3.connect(DB_FILE)
     cursor = conn.cursor()
-    cursor.execute("SELECT id, telegram_id, name, dashboard_token, created_at FROM users WHERE telegram_id = ?", (telegram_id,))
+    cursor.execute("SELECT id, telegram_id, name, created_at FROM users WHERE telegram_id = ?", (telegram_id,))
     row = cursor.fetchone()
     if row:
-        user = {"id": row[0], "telegram_id": row[1], "name": row[2], "dashboard_token": row[3], "created_at": row[4]}
+        user = {"id": row[0], "telegram_id": row[1], "name": row[2], "created_at": row[3]}
         conn.close()
         return user
-    
+
     user_id = str(uuid.uuid4())
-    token = str(uuid.uuid4())
     now_str = get_now_ist().isoformat()
     cursor.execute(
-        "INSERT INTO users (id, telegram_id, name, dashboard_token, created_at) VALUES (?, ?, ?, ?, ?)",
-        (user_id, telegram_id, name, token, now_str)
+        "INSERT INTO users (id, telegram_id, name, created_at) VALUES (?, ?, ?, ?)",
+        (user_id, telegram_id, name, now_str)
     )
     conn.commit()
     conn.close()
-    return {"id": user_id, "telegram_id": telegram_id, "name": name, "dashboard_token": token, "created_at": now_str}
+    return {"id": user_id, "telegram_id": telegram_id, "name": name, "created_at": now_str}
 
 def save_transaction(user_id: str, tx_data: dict) -> dict:
     """Save transaction into Supabase or fallback to local SQLite."""

@@ -13,7 +13,7 @@
 | --- | --- | --- | --- |
 | Darshan Satbhai | 2402106047 | Bot core, webhook, deployment | `bot/bot.py`, `bot/webhook.py`, `bot/db.py`, `bot/Procfile` |
 | Anant Bhavsar | 2402106004 | AI parser and testing | `bot/parser.py`, `bot/tests/test_parser.py` |
-| Saumya Bansal | 2402106001 | Supabase data access | `bot/db.py`, `bot/scripts/get_token.py` |
+| Saumya Bansal | 2402106001 | Supabase data access | `bot/db.py` |
 | Riya Koshti | 2402106013 | Docs, report and PPT | `docs/**` |
 
 GitHub handles: Darshan — `darshansatbhai`. Baaki members apna handle

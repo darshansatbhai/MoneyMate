@@ -56,7 +56,7 @@ Padhne ka order: `webhook.py` → `bot.py` → `parser.py` → `db.py`.
 | `seed_demo_data.py` | Local SQLite me demo entries daalta hai (sirf development). |
 | `test_render_statement.py` | Manual visual test: statement ke PNG `preview/` me banata hai. |
 | `tests/` | Pytest suite: `test_parser.py`, `test_hinglish_engine.py`, `test_statement.py`. Chalane ke liye `cd bot && pytest tests -q`. |
-| `scripts/` | Ek-baar chalne wali helper scripts: `check_schema.py` (tables check), `get_token.py` (user ka private token), `seed_dummy_data.py` (Supabase me test data). |
+| `scripts/` | Ek-baar chalne wali helper scripts: `check_schema.py` (tables check), `seed_dummy_data.py` (Supabase me test data). |
 | `requirements.txt` | Python dependencies. |
 | `.env.example` | Env variables ka template (asli `.env` git me nahi jata). |
 | `Dockerfile` | Bot-only image (Render root wala use karta hai). |
