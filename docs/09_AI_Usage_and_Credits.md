@@ -59,7 +59,7 @@ report ki final wording — ye team ne khud decide aur verify kiya.
 - Gemini free tier par per-minute quota hai; heavy use par reply late aa sakta hai.
 - Bahut ambiguous message ("diye 500") par bot sawal poochta hai — ye feature hai,
   bug nahi, lekin extra message ka effort user ko karna padta hai.
-- Group chat me splitting support nahi hai; abhi har user ka apna private ledger hai.
+- Group me `/trip` equal split karta hai; custom (unequal) split abhi support nahi hai.
 - Model ka output 100% deterministic nahi hota, isliye validate karke hi save karte hain.
 
 ---
@@ -68,7 +68,7 @@ report ki final wording — ye team ne khud decide aur verify kiya.
 
 - Gemini API key, Supabase service key aur Telegram bot token `.env` me hain, jo
   `.gitignore` me hai — repo me kabhi commit nahi hue.
-- Purana Telegram token rotate kar diya gaya hai.
+- Purana Telegram token @BotFather se revoke karna pending hai (git history me purana token hai).
 - Screenshots aur report me keys masked hain.
 
 **Statement:** No paid API keys or credentials are included in this repository.

@@ -144,7 +144,7 @@ MoneyMate/
 
 | Layer | Technology |
 | --- | --- |
-| Bot backend | Python 3.12, FastAPI, python-telegram-bot 21, Uvicorn |
+| Bot backend | Python 3.12, FastAPI, python-telegram-bot 22.8, Uvicorn |
 | AI parsing | Google Gemini 2.5 Flash (`google-genai`), Pydantic schema |
 | Database | Supabase (PostgreSQL), soft delete via `deleted_at` |
 | Statement | Plain HTML/CSS template + Playwright (Chromium → PNG) |

@@ -10,9 +10,13 @@ Supabase me save karna.
 | `webhook.py` | Production entry point. FastAPI + `uvicorn`, Telegram ka `/telegram` webhook aur `/health`. Render isi ko chalata hai (`Procfile`). |
 | `bot.py` | Saare Telegram handlers — commands, inline buttons, rate limit, monthly report. Local pe `python bot.py` (polling) bhi isi se chalta hai. |
 | `parser.py` | AI part. Hinglish text → `ParsedTransaction` list (Gemini 2.5 Flash + Pydantic schema). |
-| `db.py` | Supabase helpers: `upsert_user`, `save_transaction`. Baaki code DB ko direct touch nahi karta. |
-| `tests/` | Parser ke Hinglish cases (`pytest`). |
-| `scripts/` | Ek-baar chalne wale helper scripts — schema check, dummy data seed, user ka private token nikalna. |
+| `hinglish_engine.py` | Rule-based fallback parser (AI fail ho to ye chalta hai). |
+| `db.py` | Supabase helpers: `upsert_user`, `save_transaction`, summaries, statement queries, udhaar. Baaki code DB ko direct touch nahi karta. |
+| `statement_service.py` | `/statement` ka data → HTML template → Playwright PNG. |
+| `trip.py` | Group trip ledger ka equal-split settle-up. |
+| `greetings.py` | Daily greetings (IST slots, `/stop` / `/resume`). |
+| `tests/` | Pytest suite (124 tests, sab mocked — network call nahi hoti). |
+| `scripts/` | Ek-baar chalne wale helper scripts — schema check aur dummy data seed. |
 
 Data flow:
 

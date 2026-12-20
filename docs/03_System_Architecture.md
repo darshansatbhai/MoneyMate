@@ -9,7 +9,7 @@ The architecture is divided into three core tiers:
 ## 2. Components
 ### 2.2 Telegram Bot Webhook
 - A Python 3.11 service built with **FastAPI** (`bot/webhook.py`, served by `uvicorn`) whose `POST /telegram` route receives updates from the Telegram API.
-- Runs python-telegram-bot v21.4 in webhook mode; every request must carry the `X-Telegram-Bot-Api-Secret-Token` header, so forged calls are rejected with `403`.
+- Runs python-telegram-bot v22.8 in webhook mode; every request must carry the `X-Telegram-Bot-Api-Secret-Token` header, so forged calls are rejected with `403`.
 - Exposes a `GET /health` route for the host's uptime checks.
 - Deployed as an always-on process (`bot/Procfile` -> `uvicorn webhook:app`), so it runs 24/7 without a laptop.
 - Handles user authentication (via Telegram ID).

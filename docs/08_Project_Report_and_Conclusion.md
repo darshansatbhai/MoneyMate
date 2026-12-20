@@ -1,12 +1,12 @@
 # Project Report and Conclusion
 
 ## 1. Executive Summary
-Money Mate successfully demonstrates how conversational AI can eliminate the friction associated with traditional UI-heavy expense tracking apps. By living entirely inside Telegram, it meets users where they already spend their time.
+MoneyMate successfully demonstrates how conversational AI can eliminate the friction associated with traditional UI-heavy expense tracking apps. By living entirely inside Telegram, it meets users where they already spend their time.
 
 ## 2. Achievements
 - **Seamless Onboarding:** The friction to start tracking expenses is reduced to near zero. A user only needs to send a single message to the bot to create an account and log their first expense simultaneously.
 - **Robust Multi-lingual Parsing:** Through prompt engineering and LLM integrations, the bot reliably parses complex Hinglish sentences that traditional regex-based bots fail to understand.
-- **Light Landing Page:** the marketing and documentation site is plain HTML, CSS and JS with no framework payload, so it stays light on a phone and needs no build step of its own.
+- **Group Trip Ledger:** Adding the bot to a Telegram group tracks shared trip expenses with `chat_id`, and `/trip` shows the total, who paid and an equal-split settle-up.
 
 ## 3. Technical Challenges Overcome
 - **State Management without Sessions:** Designing a stateless architecture where the LLM parses the exact intent in a single shot rather than relying on multi-turn conversations.
@@ -14,8 +14,8 @@ Money Mate successfully demonstrates how conversational AI can eliminate the fri
 
 ## 4. Future Enhancements
 - **PDF Statement Export:** Offer the same rendered statement as a PDF file instead of a PNG image.
-- **Group Splitting:** Integrate group chat capabilities where the bot can calculate "who owes who" after a group trip.
+- **Category Budgets and Alerts:** Set monthly limits per category and send a nudge when spending crosses 80% of the limit.
 - **Richer Statement Cards:** Add category charts and trend lines to the statement card itself, drawn inside the rendered image.
 
 ## 5. Conclusion
-Money Mate proves that the future of utility software lies in ambient, conversational interfaces rather than standalone applications. As language models continue to improve in speed and accuracy, natural language will become the primary interface for personal finance management.
+MoneyMate proves that the future of utility software lies in ambient, conversational interfaces rather than standalone applications. As language models continue to improve in speed and accuracy, natural language will become the primary interface for personal finance management.

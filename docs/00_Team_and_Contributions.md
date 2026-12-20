@@ -26,19 +26,19 @@ GitHub handles: Darshan — `darshansatbhai`. Baaki members apna handle
 **Darshan Satbhai — bot core**
 - Telegram handlers: `/start`, `/report`, `/owed`, `/undo`, `/menu` aur normal text messages (voice/image input support nahi hai).
 - FastAPI webhook `POST /telegram`, secret header check (`X-Telegram-Bot-Api-Secret-Token`), aur Supabase down ho to entry chup-chaap na khoye - storage status `/health` par dikhta hai.
-- Supabase me user create/lookup, per-user private token generate karna, aur Render par deploy.
+- Supabase me user create/lookup, entries save karna aur Render par deploy.
 - Bot replies ka wording aur inline "Undo" button.
 
 **Anant Bhavsar — AI parser**
 - Gemini ke liye system instruction likhna: 6 intents (expense, income, lent, borrowed, settle_paid, settle_received) aur category list.
 - Pydantic schema (`ParsedTransaction`, `ParsedTransactionList`) se JSON validate karna, taaki galat output database me na jaye.
 - Hinglish edge cases: "kal", "parso", "wapis diye", "se liye" jaise phrases ko resolve karna.
-- 33 test cases likhna — parser, Hinglish engine aur statement renderer (Food, Travel, Bills, Shopping, Health, Entertainment, udhaar, settlement, multiple entries, clarification).
+- 124 automated tests cover karna — parser, Hinglish engine, database, webhook, trip ledger, greetings aur statement renderer.
 
 **Saumya Bansal — data access**
 - Supabase me user rows ka access: create/lookup aur har user ka data alag rakhna.
-- Per-user private token generate aur store karna, taaki har user ka data sirf usi ke token se khule.
-- Token galat ya unknown ho to koi data na mile, koi leak na ho.
+- Transactions ka save/read: monthly summary, statement range queries aur udhaar balance.
+- Har query sender ke `user_id` (ya group `chat_id`) par filter hoti hai, isliye ek user ka data doosre ko nahi dikhta.
 
 **Riya Koshti — docs aur submission**
 - `docs/` ke saare documents: PRD, SRS, architecture, use cases, schema, API, test plan.
@@ -67,7 +67,7 @@ Har Saturday 30 minute ka sync: kya hua, kya atka, agle hafte kya. Decision wahi
 | 10–31 Aug 2026 | Handlers, DB schema (`users`, `transactions`), first working expense entry | Darshan |
 | 01–07 Sep 2026 | Gemini parser, Pydantic schema, intent mapping, test cases | Anant |
 | 08 Sep – 05 Oct 2026 | `/report`, `/owed`, udhaar and settlement logic | Darshan, Anant |
-| 06–19 Oct 2026 | Data access layer aur token based private links | Saumya |
+| 06–19 Oct 2026 | Data access layer aur Supabase queries | Saumya |
 | 20 Oct – 16 Nov 2026 | Docs 01–08, RLS and deploy fixes | Riya, Saumya, Darshan |
 | 17 Nov – 05 Dec 2026 | Testing pass, college format report, PPT, submission cleanup | Sab |
 
@@ -79,7 +79,7 @@ Har Saturday 30 minute ka sync: kya hua, kya atka, agle hafte kya. Decision wahi
 | --- | --- | --- |
 | Darshan Satbhai | 30% | Bot core, webhook, deployment, database wiring |
 | Anant Bhavsar | 25% | AI parser, validation, test cases |
-| Saumya Bansal | 25% | Data access, private links |
+| Saumya Bansal | 25% | Data access, Supabase queries |
 | Riya Koshti | 20% | Documentation, report and PPT |
 
 ---
@@ -88,5 +88,5 @@ Har Saturday 30 minute ka sync: kya hua, kya atka, agle hafte kya. Decision wahi
 
 - `git log` me har module ke commits (bot, parser, data access, docs) alag-alag dikhte hain.
 - `CONTRIBUTORS.md` — naam, roll number, module, GitHub handle.
-- `bot/tests/` — 33 test cases (`test_parser.py`, `test_hinglish_engine.py`, `test_statement.py`), `pytest` se chalte hain (last run: 33 passed).
+- `bot/tests/` — 124 tests (`test_parser.py`, `test_hinglish_engine.py`, `test_bot_handlers.py`, `test_db.py`, `test_statement.py`, `test_trip.py`, `test_greetings.py`, `test_webhook.py`), `pytest` se chalte hain (last run: 124 passed).
 - Report aur PPT me yahi module split dikhaya gaya hai, taaki evaluator ko poochne par ek hi jawab mile.
