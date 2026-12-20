@@ -712,3 +712,74 @@ def test_specific_undo_reports_no_match(monkeypatch):
     text = update.message.replies[-1][0]
     assert "match nahi hui" in text
     assert "chai" in text
+
+
+# --------------------------------------------------------------- split bill
+def test_button_split_asks_amount(monkeypatch):
+    _patch_user(monkeypatch)
+    update = FakeUpdate(user_id=960001)
+    query = FakeQuery("split")
+    update.callback_query = query
+    context = FakeContext()
+
+    state = _run(bot_module.button_handler(update, context))
+
+    assert state == bot_module.WAITING_FOR_INPUT
+    assert context.user_data["split"]["step"] == "amount"
+    assert "Bill ka total" in query.edits[-1][0]
+
+
+def test_split_flow_saves_own_share_and_friends_udhaar(monkeypatch):
+    _patch_user(monkeypatch)
+    saved = _patch_db_write(monkeypatch)
+    context = FakeContext()
+    context.user_data["split"] = {"step": "amount"}
+
+    update = FakeUpdate("600", user_id=960002)
+    state = _run(bot_module.handle_text(update, context))
+    assert state == bot_module.WAITING_FOR_INPUT
+    assert context.user_data["split"] == {"step": "people", "amount": 600.0}
+    assert "Rahul, Amit" in update.message.replies[-1][0]
+
+    update2 = FakeUpdate("Rahul, Amit", user_id=960002)
+    state = _run(bot_module.handle_text(update2, context))
+    assert state == bot_module.ConversationHandler.END
+    assert "split" not in context.user_data
+
+    assert len(saved) == 3
+    own, rahul, amit = [data for _, data in saved]
+    assert own["transaction_type"] == "expense" and own["amount"] == 200.0
+    assert rahul["transaction_type"] == "lent" and rahul["person"] == "Rahul" and rahul["amount"] == 200.0
+    assert amit["transaction_type"] == "lent" and amit["person"] == "Amit" and amit["amount"] == 200.0
+    reply = update2.message.replies[-1][0]
+    assert "₹600 ÷ 3 = ₹200" in reply
+    assert "Rahul" in reply and "Amit" in reply
+
+
+def test_split_rounding_keeps_total_exact(monkeypatch):
+    _patch_user(monkeypatch)
+    saved = _patch_db_write(monkeypatch)
+    context = FakeContext()
+    context.user_data["split"] = {"step": "people", "amount": 100.0}
+
+    update = FakeUpdate("Rahul, Amit", user_id=960003)
+    _run(bot_module.handle_text(update, context))
+
+    amounts = [data["amount"] for _, data in saved]
+    assert round(sum(amounts), 2) == 100.0
+
+
+def test_split_rejects_bad_amount_and_cancel(monkeypatch):
+    _patch_user(monkeypatch)
+    context = FakeContext()
+    context.user_data["split"] = {"step": "amount"}
+
+    update = FakeUpdate("kal kuch", user_id=960004)
+    state = _run(bot_module.handle_text(update, context))
+    assert state == bot_module.WAITING_FOR_INPUT
+    assert "amount samajh nahi aaya" in update.message.replies[-1][0]
+
+    update2 = FakeUpdate("cancel", user_id=960004)
+    state = _run(bot_module.handle_text(update2, context))
+    assert state == bot_module.ConversationHandler.END
+    assert "split" not in context.user_data

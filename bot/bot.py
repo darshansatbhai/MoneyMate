@@ -155,8 +155,14 @@ async def button_handler(update: Update, context: ContextTypes.DEFAULT_TYPE) -> 
         context.user_data['action'] = 'income'
         return WAITING_FOR_INPUT
     elif data == "split":
-        await query.edit_message_text("Kiske sath split karna hai? (e.g. 'Rahul ko 500 diye movie ke')")
+        context.user_data['split'] = {"step": "amount"}
         context.user_data['action'] = 'split'
+        await query.edit_message_text(
+            "💸 <b>Split bill</b>\n\n"
+            "Bill ka total kitna tha? Sirf amount likho (jaise <code>600</code>).\n"
+            "Cancel karne ke liye <code>cancel</code> bhejo.",
+            parse_mode="HTML",
+        )
         return WAITING_FOR_INPUT
     elif data == "who_owes":
         await query.edit_message_text(await calculate_owed(user.id), parse_mode="HTML")
@@ -595,10 +601,126 @@ async def perform_specific_undo(telegram_id: int, quoted: str, count: int = 1) -
     return "\n".join(lines)
 
 
+# ------------------------------------------------------------------ Split bill
+_SPLIT_AMOUNT_RE = re.compile(r"(\d[\d,]*(?:\.\d+)?)")
+_SPLIT_NAMES_SEP_RE = re.compile(
+    r"\s*(?:,|;|/|&|\+|\band\b|\baur\b|\bwith\b|\bke\s*saath\b|\bke\s*sath\b)\s*",
+    re.IGNORECASE,
+)
+_SPLIT_CANCEL_WORDS = {"cancel", "cancel karo", "chhodo", "band", "band karo", "rehne do"}
+
+
+def _split_parse_amount(text: str):
+    match = _SPLIT_AMOUNT_RE.search(text.replace("₹", " "))
+    if not match:
+        return None
+    try:
+        value = float(match.group(1).replace(",", ""))
+    except ValueError:
+        return None
+    if value <= 0 or value > 10_000_000:
+        return None
+    return round(value, 2)
+
+
+def _split_parse_names(text: str) -> list[str]:
+    parts = _SPLIT_NAMES_SEP_RE.split(text)
+    names: list[str] = []
+    for part in parts:
+        name = " ".join(part.split()).strip(" .")
+        if not name or not re.search(r"[A-Za-z\u0900-\u097F]", name):
+            continue
+        name = name[:40].title() if name.islower() else name[:40]
+        if name.lower() not in {n.lower() for n in names}:
+            names.append(name)
+    return names[:20]
+
+
+async def handle_split_input(update: Update, context: ContextTypes.DEFAULT_TYPE, text: str) -> int:
+    """Split button ka 2-step flow: pehle amount, phir dost ke naam."""
+    state = context.user_data.get('split') or {"step": "amount"}
+    text_lower = text.lower().strip()
+
+    if text_lower in _SPLIT_CANCEL_WORDS:
+        context.user_data.pop('split', None)
+        await update.message.reply_text("Theek hai, split cancel kar diya. /menu se dobara shuru karo.")
+        return ConversationHandler.END
+
+    if state.get("step") == "amount":
+        amount = _split_parse_amount(text)
+        if amount is None:
+            await update.message.reply_text(
+                "Bill ka amount samajh nahi aaya. Sirf number likho, jaise <code>600</code>.",
+                parse_mode="HTML",
+            )
+            return WAITING_FOR_INPUT
+        context.user_data['split'] = {"step": "people", "amount": amount}
+        await update.message.reply_text(
+            f"₹{amount:g} ka bill. Ab batayein kis-kis ke sath split karna hai?\n"
+            "Naam comma se likhein (jaise: Rahul, Amit). Aap khud bhi count me hain.",
+        )
+        return WAITING_FOR_INPUT
+
+    # step == people
+    amount = float(state.get("amount") or 0)
+    names = _split_parse_names(text)
+    if not names:
+        await update.message.reply_text(
+            "Koi naam samajh nahi aaya. Naam comma se likho, jaise: Rahul, Amit",
+        )
+        return WAITING_FOR_INPUT
+
+    context.user_data.pop('split', None)
+    context.user_data.pop('action', None)
+
+    total_people = len(names) + 1  # aap + dost
+    per_head = round(amount / total_people, 2)
+    own_share = round(amount - per_head * len(names), 2)  # rounding drift aapke hisse me
+
+    db_user = upsert_user(update.effective_user.id, update.effective_user.full_name)
+    if not db_user:
+        await update.message.reply_text("⚠️ Could not initialize user account. Please try /start first.")
+        return ConversationHandler.END
+
+    note = f"Split bill ({total_people} log)"
+    save_transaction(db_user["id"], {
+        "amount": own_share,
+        "category": "Other",
+        "transaction_type": "expense",
+        "note": note,
+    })
+    for name in names:
+        save_transaction(db_user["id"], {
+            "amount": per_head,
+            "category": "Other",
+            "transaction_type": "lent",
+            "note": "Split bill",
+            "person": name,
+        })
+
+    lines = [
+        f"✅ <b>₹{amount:g} ÷ {total_people} = ₹{per_head:g} har ek</b>",
+        "",
+        f"• Aapka hissa: <b>₹{own_share:g}</b> expense note hua",
+    ]
+    for name in names:
+        lines.append(f"• {html.escape(name)} se <b>₹{per_head:g}</b> lena baaki (udhaar)")
+    lines.append("\n/owed se poora udhaar dekho.")
+    warn = storage_warning()
+    if warn:
+        lines.append(f"\n{warn}")
+    await update.message.reply_html("\n".join(lines))
+    return ConversationHandler.END
+
+
 async def handle_text(update: Update, context: ContextTypes.DEFAULT_TYPE) -> int:
     user = update.effective_user
     text = update.message.text
     text_lower = text.lower().strip()
+
+    # Split button ka flow pehle chalta hai (normal expense parse nahi karna).
+    if context.user_data.get('split'):
+        return await handle_split_input(update, context, text)
     
     if text_lower in ("monthly report", "report"):
         await send_report(update.message, user.id, user.full_name)
